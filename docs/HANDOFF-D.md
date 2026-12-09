@@ -205,7 +205,7 @@ Docs: `docs/DEPLOY-windows.md`, `docs/BACKUP-RESTORE.md`, root `README.md` (the 
 **What:** `GET /api/excel/export/template?countSessionId=` (admin only, audited as `EXCEL_EXPORT` with
 `newValue.kind = COUNT_NOTEBOOK_TEMPLATE`, any session that is not in the trash, default = the active one) returns the count
 written INTO the owner's template `apps/server/templates/stock-count-template.xlsx` (the owner's file, byte for byte; a test
-pins its SHA-256). File name: `ספירת מלאי 2026 - <session name> - <YYYY-MM-DD>.xlsx`. The Excel page has two tabs, Import and "Count book" (פנקס להדפסה): one session picker and ONE big button
+pins its SHA-256). File name: `ספירת מלאי 2026 - <session name> - <YYYY-MM-DD>.xlsx`. The Excel page has two tabs, "Count book" (פנקס להדפסה, FIRST and the default; rightmost in RTL) and Import (second, `/excel?tab=import`): one session picker and ONE big button
 "הורדת פנקס ספירה להדפסה". `/excel?tab=notebook&session=<id>` opens it on a session (the session page's "Printable count book" link);
 `/excel?session=<id>` alone does the same. The old four-sheet export button and the import-template buttons were removed from the
 UI by the owner's request (their server routes `GET /excel/export` and `GET /excel/import/template` still exist, unused by the web app).

@@ -7,18 +7,16 @@ import { RequireAdmin } from '../auth/RequireAuth';
 const ImportPanel = lazy(() => import('./ImportPanel').then((m) => ({ default: m.ImportPanel })));
 const NotebookPanel = lazy(() => import('./NotebookPanel').then((m) => ({ default: m.NotebookPanel })));
 
-const TABS = ['import', 'notebook'] as const;
+/** Count book first (the default), import second. In RTL the first tab is the rightmost; the DOM order is this order. */
+const TABS = ['notebook', 'import'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
- * The tab a link asks for: `/excel?tab=notebook` (`export` is the same tab), and a link that names a session
- * (`/excel?session=<id>`) means "the count book of that session", never the import form.
+ * The tab a link asks for: `/excel?tab=import` is the import form; everything else is the count book, the default
+ * (`/excel`, `?tab=notebook`, `?tab=export`, and `?session=<id>`, which means "the count book of that session").
  */
 export function initialTab(params: URLSearchParams): Tab {
-  const asked = params.get('tab');
-  if (asked === 'import') return 'import';
-  if (asked === 'notebook' || asked === 'export') return 'notebook';
-  return params.get('session') ? 'notebook' : 'import';
+  return params.get('tab') === 'import' ? 'import' : 'notebook';
 }
 
 /**
@@ -36,7 +34,7 @@ export default function ExcelPage() {
   );
 }
 
-/** Import (preview, per-row choices, one-transaction commit), and the printable count book (the only export). */
+/** The printable count book (the only export, first and the default), and import (preview, per-row choices, one-transaction commit). */
 function ExcelWorkspace() {
   const { t } = useTranslation('excel');
   const [params] = useSearchParams();

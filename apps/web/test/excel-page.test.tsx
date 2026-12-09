@@ -80,9 +80,50 @@ afterEach(() => {
 });
 
 async function openImport() {
+  renderAt('/excel?tab=import');
+  await screen.findByRole('heading', { name: 'Excel Import/Export', level: 1 }, { timeout: 5000 });
+}
+
+async function openCountBook() {
   renderAt('/excel');
   await screen.findByRole('heading', { name: 'Excel Import/Export', level: 1 }, { timeout: 5000 });
 }
+
+describe('Excel page tabs', () => {
+  it('lists the count book first and import second, and opens the count book by default', async () => {
+    stubServer('ADMIN', [withActiveSession, twoSessions]);
+    await openCountBook();
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Count book', 'Import']); // DOM order = tab order = reading order
+    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(tabs[1]?.getAttribute('aria-selected')).toBe('false');
+    expect(await screen.findByTestId('notebook-export')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Choose an Excel file' })).toBeNull();
+  });
+
+  it('lists the tabs in Hebrew too: the count book first (the rightmost in RTL)', async () => {
+    stubServer('ADMIN', [withActiveSession, twoSessions], 'he'); // the signed-in user's locale decides the language
+    renderAt('/excel');
+    await screen.findByTestId('notebook-export', undefined, { timeout: 5000 });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['פנקס להדפסה', 'ייבוא']);
+  });
+
+  it('opens import from /excel?tab=import and switches between the tabs', async () => {
+    stubServer('ADMIN', [withActiveSession, twoSessions]);
+    await openImport();
+    expect(screen.getByRole('tab', { name: 'Import' }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByRole('button', { name: 'Choose an Excel file' })).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Count book' }));
+    expect(await screen.findByTestId('notebook-export')).toBeTruthy();
+  });
+
+  it('opens the count book from /excel?tab=notebook', async () => {
+    stubServer('ADMIN', [withActiveSession, twoSessions]);
+    renderAt('/excel?tab=notebook');
+    expect(await screen.findByTestId('notebook-export', undefined, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Count book' }).getAttribute('aria-selected')).toBe('true');
+  });
+});
 
 describe('Excel import page', () => {
   it('tells the user there is no active session and disables the file button', async () => {
@@ -187,11 +228,10 @@ describe('Excel count book tab (the only export)', () => {
     URL.createObjectURL = vi.fn(() => 'blob:notebook');
     URL.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    await openImport();
+    await openCountBook();
     const user = userEvent.setup();
     expect(screen.queryByRole('tab', { name: 'Export' })).toBeNull();
     expect(screen.queryByRole('button', { name: /template/i })).toBeNull(); // the import template download is gone too
-    await user.click(screen.getByRole('tab', { name: 'Count book' }));
     const section = await screen.findByTestId('notebook-export');
     expect(within(section).getByRole('heading', { name: 'Printable count book' })).toBeTruthy();
     const select = within(section).getByLabelText<HTMLSelectElement>('Session');
@@ -209,9 +249,8 @@ describe('Excel count book tab (the only export)', () => {
     URL.createObjectURL = vi.fn(() => 'blob:notebook');
     URL.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    await openImport();
+    await openCountBook();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'Count book' }));
     await user.selectOptions(await screen.findByLabelText('Session'), 's0');
     await user.click(screen.getByRole('button', { name: 'Download printable count book' }));
     await screen.findByText(/Notebook downloaded/);
@@ -246,9 +285,8 @@ describe('Excel count book tab (the only export)', () => {
       (call) => (call.path === '/api/count-sessions' ? json(200, { items: [session], total: 1, page: 1, pageSize: 100 }) : undefined),
       (call) => (call.path === '/api/excel/export/template' ? json(503, { error: { code: 'MAINTENANCE', message: 'maintenance' } }) : undefined),
     ]);
-    await openImport();
+    await openCountBook();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'Count book' }));
     await screen.findByLabelText('Session');
     await user.click(screen.getByRole('button', { name: 'Download printable count book' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
