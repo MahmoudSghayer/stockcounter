@@ -76,9 +76,7 @@
       "from": "{{session}} · {{date}}",
       "price": "Earlier price: {{price}}",
       "use": "Use these details",
-      "packNote": "This used to be a pack barcode of {{units}} units ({{label}}) of \"{{name}}\".",
-      "linkExisting": "Link as a pack of \"{{name}}\" (×{{units}})",
-      "packKind": "Pack of {{count}}"
+      "packNote": "This used to be a pack barcode of {{units}} units ({{label}}) of \"{{name}}\"."
     },
     "reference": {
       "title": "Suggestions from reference data",
@@ -135,5 +133,11 @@
     "busy": "Counting…",
     "typeManually": "Type manually",
     "backToScanner": "Scanner mode"
+  },
+  "https": {
+    "open": "Open camera scanner",
+    "hint": "Scanning with the camera needs the secure (https) address. Your phone shows a warning the first time: tap through it once.",
+    "help": "First time? Show me what to tap",
+    "helpLink": "Camera does not open? What to tap the first time"
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { defaultUnitLabel, formatILS } from '@stockcounter/shared';
+import { formatILS } from '@stockcounter/shared';
 import type {
   Locale,
   ProductBarcodeDto,
@@ -422,7 +422,7 @@ function QuantityActionSheetBody({
           <div className="space-y-4" data-testid="unit-gate">
             <p className="font-semibold text-slate-800 dark:text-slate-100">{current.name}</p>
             <p className="text-sm text-slate-600 dark:text-slate-300">{t('quantity.unit.body')}</p>
-            <UnitPicker value={unitChoice} onChange={setUnitChoice} suggested={defaultUnitLabel(current.kind)} disabled={busy} />
+            <UnitPicker value={unitChoice} onChange={setUnitChoice} disabled={busy} />
             <Button size="lg" fullWidth onClick={() => void saveUnit()} loading={busy} disabled={!unitChoice?.trim()} data-testid="unit-confirm">
               {t('quantity.unit.confirm')}
             </Button>

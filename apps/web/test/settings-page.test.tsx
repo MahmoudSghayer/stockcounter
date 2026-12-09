@@ -134,6 +134,19 @@ describe('Settings page (admin)', () => {
     expect(patches[1]).toEqual({ changes: { 'inventory.allowNegative': true } });
   });
 
+  it('has the "send phones to https" switch (on by default); turning it off saves network.redirectToHttps = false', async () => {
+    await i18n.changeLanguage('en');
+    const { patches } = settingsServer();
+    await openSettings();
+    const user = userEvent.setup();
+    const redirect = within(card('General')).getByRole('switch', { name: 'Send phones to the secure (https) address' });
+    expect(redirect.getAttribute('aria-checked')).toBe('true');
+    await user.click(redirect);
+    await user.click(within(card('General')).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toEqual({ changes: { 'network.redirectToHttps': false } });
+  });
+
   it('shows the server validation problems of a rejected save', async () => {
     await i18n.changeLanguage('en');
     settingsServer([

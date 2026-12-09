@@ -18,7 +18,7 @@ import { Icon } from '../../components/ui/Icon';
 import { inputClass } from '../../components/ui/Field';
 import { Sheet } from '../../components/ui/Sheet';
 import { Spinner } from '../../components/Spinner';
-import { cancelImport, commitImport, downloadTemplate, fetchImportRows, uploadWorkbook } from './api';
+import { cancelImport, commitImport, fetchImportRows, uploadWorkbook } from './api';
 
 type StatusFilter = ImportRowStatus | 'ALL';
 const PAGE_SIZE = 50;
@@ -439,16 +439,6 @@ export function ImportPanel() {
         <p>{t('import.optionalColumns')}</p>
       </div>
 
-      <div className="rounded-2xl bg-slate-100 p-4 dark:bg-slate-800">
-        <h3 className="font-semibold">{t('import.templateHeading')}</h3>
-        <div className="mt-2 flex flex-wrap gap-3">
-          {(['he', 'en'] as const).map((lang) => (
-            <Button key={lang} variant="secondary" onClick={() => void downloadTemplate(lang).catch((e: unknown) => setError(describe(e)))}>
-              {lang === 'he' ? t('import.templateHe') : t('import.templateEn')}
-            </Button>
-          ))}
-        </div>
-      </div>
     </section>
   );
 }

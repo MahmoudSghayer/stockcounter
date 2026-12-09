@@ -10,7 +10,6 @@ import type { AuditEventDto, AuditAction } from './audit.js';
 
 export const PRODUCT_KINDS = ['UNIT', 'PACK'] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
-export const productKindSchema = z.enum(PRODUCT_KINDS);
 
 /** Server-assigned provenance. Clients may only send SCAN or MANUAL. */
 export const PRODUCT_SOURCES = ['SCAN', 'MANUAL', 'IMPORT', 'COPY'] as const;
@@ -38,18 +37,30 @@ export const barcodeSchema = z
 export const productNameSchema = z.string().trim().min(1).max(200);
 
 /**
- * The unit of measure printed in the "יח מדידה" column of the owner's printable count notebook. The three quick choices are
- * stored in HEBREW (the notebook is Hebrew, whatever language the worker's screen speaks); anything else is the worker's
- * own free text (ק"ג, שק, ...).
+ * The unit of measure printed in the "יח מדידה" column of the owner's printable count notebook: a fraction "1/N" where N is
+ * the number of pieces in one counted unit (1/1 = a single piece, 1/6 = one of a pack of six, ...). It is a LABEL only:
+ * it never changes the quantity math (the quantity is what the worker counts).
+ *
+ * New writes must match `UNIT_LABEL_PATTERN`. Older products may still carry a previous value (יחידה / מארז / קרטון / free
+ * text): those stay readable and exportable as stored (no migration), and get a 1/N when the product is edited.
  */
-export const UNIT_LABEL_PRESETS = ['יחידה', 'מארז', 'קרטון'] as const;
-export type UnitLabelPreset = (typeof UNIT_LABEL_PRESETS)[number];
-export const MAX_UNIT_LABEL_LENGTH = 20;
-export const unitLabelSchema = z.string().trim().min(1).max(MAX_UNIT_LABEL_LENGTH);
+export const UNIT_LABEL_QUICK = ['1/1', '1/6', '1/24'] as const;
+/** Highlighted by default (the worker still has to confirm it). */
+export const DEFAULT_UNIT_LABEL = '1/1';
+export const MAX_UNIT_DENOMINATOR = 999;
+export const UNIT_LABEL_PATTERN = /^1\/[1-9][0-9]{0,2}$/;
+export const unitLabelSchema = z.string().regex(UNIT_LABEL_PATTERN, 'unitLabel must be 1/N with N from 1 to 999');
 
-/** The unit highlighted by default for a kind of product (the worker still has to confirm it). */
-export function defaultUnitLabel(kind: ProductKind): UnitLabelPreset {
-  return kind === 'PACK' ? 'מארז' : 'יחידה';
+/** True for a stored value in the current "1/N" format (false for null and for older labels). */
+export function isUnitLabel(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UNIT_LABEL_PATTERN.test(value);
+}
+
+/** The label for the custom "1/__" button: digits only, an integer from 1 to 999. `null` = not valid (yet). */
+export function unitLabelFromDigits(digits: string): string | null {
+  if (!/^[0-9]+$/.test(digits)) return null;
+  const n = Number(digits);
+  return n >= 1 && n <= MAX_UNIT_DENOMINATOR && String(n) === digits ? `1/${n}` : null;
 }
 
 export interface ProductBarcodeDto {
@@ -72,7 +83,7 @@ export interface ProductDto {
   kind: ProductKind;
   /** Units in a standalone PACK product (informational), else null. */
   packSize: number | null;
-  /** Unit of measure for the printable notebook (see `unitLabelSchema`); null = not chosen yet. */
+  /** Unit of measure for the printable notebook: "1/N" (see `unitLabelSchema`), an older stored label, or null = not chosen yet. */
   unitLabel: string | null;
   /** Optimistic-concurrency counter, bumped by every mutation. */
   version: number;
@@ -92,10 +103,10 @@ export const createProductSchema = z
     barcode: barcodeSchema,
     name: productNameSchema,
     unitPriceAgorot: agorotSchema,
-    kind: productKindSchema.default('UNIT'),
-    /** Required (>= 2) for kind PACK, must be omitted for UNIT. */
-    packSize: z.number().int().min(2).max(MAX_QUANTITY).optional(),
-    /** The unit of measure the worker confirmed (the apps always send it; older clients may leave it out). */
+    /** Product types are gone: every new product is a plain UNIT. The old fields are rejected cleanly, not silently dropped. */
+    kind: z.never({ error: 'kind is no longer accepted: every product is created as a plain product' }).optional(),
+    packSize: z.never({ error: 'packSize is no longer accepted: every product is created as a plain product' }).optional(),
+    /** The unit of measure the worker confirmed, "1/N" (the apps always send it; older clients may leave it out). */
     unitLabel: unitLabelSchema.optional(),
     source: z.enum(['SCAN', 'MANUAL']).default('MANUAL'),
     method: z.enum(['CAMERA', 'MANUAL']).default('MANUAL'),
@@ -105,14 +116,6 @@ export const createProductSchema = z
      * PRODUCT_CREATE event's meta, so the real acceptance rate can be measured.
      */
     aiEventId: idSchema.optional(),
-  })
-  .superRefine((v, ctx) => {
-    if (v.kind === 'PACK' && v.packSize === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['packSize'], message: 'packSize is required for a PACK product' });
-    }
-    if (v.kind === 'UNIT' && v.packSize !== undefined) {
-      ctx.addIssue({ code: 'custom', path: ['packSize'], message: 'packSize is only valid for a PACK product' });
-    }
   });
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 
@@ -121,7 +124,7 @@ export const updateProductSchema = z
     clientOpId: clientOpIdSchema,
     name: productNameSchema.optional(),
     unitPriceAgorot: agorotSchema.optional(),
-    /** The unit of measure (audited as PRODUCT_EDIT with before and after). */
+    /** The unit of measure, "1/N" (audited as PRODUCT_EDIT with before and after). */
     unitLabel: unitLabelSchema.optional(),
     /** REQUIRED: the version the client edited. A stale one is rejected with 409 VERSION_CONFLICT. */
     expectedVersion: z.number().int().min(0),
@@ -137,7 +140,6 @@ export const productListQuerySchema = paginationQuerySchema.extend({
   countSessionId: idSchema.optional(),
   /** Matches the name (substring) or any barcode (prefix) of the product. */
   q: z.string().trim().min(1).max(100).optional(),
-  kind: productKindSchema.optional(),
   sort: z.enum(['name', 'barcode', 'quantity', 'value', 'price', 'updatedAt']).default('name'),
   order: z.enum(['asc', 'desc']).default('asc'),
 });

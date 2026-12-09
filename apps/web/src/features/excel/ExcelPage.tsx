@@ -1,13 +1,25 @@
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useSearchParams } from 'react-router-dom';
 import { Spinner } from '../../components/Spinner';
 import { RequireAdmin } from '../auth/RequireAuth';
 
 const ImportPanel = lazy(() => import('./ImportPanel').then((m) => ({ default: m.ImportPanel })));
-const ExportPanel = lazy(() => import('./ExportPanel').then((m) => ({ default: m.ExportPanel })));
+const NotebookPanel = lazy(() => import('./NotebookPanel').then((m) => ({ default: m.NotebookPanel })));
 
-type Tab = 'import' | 'export';
+const TABS = ['import', 'notebook'] as const;
+type Tab = (typeof TABS)[number];
+
+/**
+ * The tab a link asks for: `/excel?tab=notebook` (`export` is the same tab), and a link that names a session
+ * (`/excel?session=<id>`) means "the count book of that session", never the import form.
+ */
+export function initialTab(params: URLSearchParams): Tab {
+  const asked = params.get('tab');
+  if (asked === 'import') return 'import';
+  if (asked === 'notebook' || asked === 'export') return 'notebook';
+  return params.get('session') ? 'notebook' : 'import';
+}
 
 /**
  * Excel import and export are for administrators (workers scan, count and edit products). The router and nav
@@ -24,17 +36,19 @@ export default function ExcelPage() {
   );
 }
 
-/** Import (preview, per-row choices, one-transaction commit) and the four-sheet export. */
+/** Import (preview, per-row choices, one-transaction commit), and the printable count book (the only export). */
 function ExcelWorkspace() {
   const { t } = useTranslation('excel');
-  const [tab, setTab] = useState<Tab>('import');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => initialTab(params));
+  const sessionFromLink = params.get('session') ?? undefined;
   return (
     <section className="mx-auto max-w-5xl px-4 py-6">
       <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">{t('title')}</h1>
       <p className="mt-1 text-slate-600 dark:text-slate-300">{t('description')}</p>
 
       <div role="tablist" aria-label={t('tabs.label')} className="mt-5 flex gap-2 border-b border-slate-200 dark:border-slate-700">
-        {(['import', 'export'] as const).map((id) => (
+        {TABS.map((id) => (
           <button
             key={id}
             type="button"
@@ -55,7 +69,7 @@ function ExcelWorkspace() {
       </div>
 
       <div role="tabpanel" id={`excel-panel-${tab}`} aria-labelledby={`excel-tab-${tab}`} className="pt-5">
-        <Suspense fallback={<Spinner className="mx-auto size-8" />}>{tab === 'import' ? <ImportPanel /> : <ExportPanel />}</Suspense>
+        <Suspense fallback={<Spinner className="mx-auto size-8" />}>{tab === 'import' ? <ImportPanel /> : <NotebookPanel initialSessionId={sessionFromLink} />}</Suspense>
       </div>
     </section>
   );

@@ -59,7 +59,7 @@ I (Opus) orchestrate and review. **Sonnet sessions and subagents write the code.
 ## Decisions from your answers
 | Topic | Decision |
 |---|---|
-| Packs | Chosen per product: a **linked pack barcode** (scanning the pack adds N units to the single product), or a **standalone pack product** (counted and priced per pack). |
+| Packs | **Product types were removed (owner decision, Dec 2026).** Every new product is a plain product (name, unit price, unit of measure "1/N"). Pack barcodes that were linked earlier still resolve on scan and add N units (the pack contract stays on the server); the UI no longer creates or manages them. |
 | AI during dev | Ollama with a small vision model on this PC. A benchmark script picks the production model on the Mac. |
 | History | An unknown barcode first gets a suggestion from past sessions, before AI runs. A new session can be cloned from an earlier one (quantities reset to 0). Data stays per session. |
 | Build mode | `git init`. One foundation session, then 4 parallel Sonnet sessions in worktrees. I review and merge. |
@@ -147,9 +147,158 @@ Audit actions are frozen in the shared package:
 - A scan resolves the barcode to (product, unitsPerScan).
 - **Linked pack:** "Add 1" adds 6 units to the single product. The event records unitsPerScan=6 and qtyDelta=6.
   - Manual counting on these products offers "packs + singles", and the server computes the units.
-- **Standalone pack:** a normal product with kind=PACK, counted and priced per pack.
-- The unknown-barcode form offers three choices: single product, standalone pack (with its size), or "pack of an existing product" (search for it, enter units per pack; this creates a ProductBarcode).
-- Product detail can add and remove pack links.
+- **Existing standalone PACK products** (kind=PACK) keep working as plain products, counted and priced per pack. New products are always kind=UNIT: `POST /api/products` rejects `kind` and `packSize` (400); the list no longer filters by kind.
+- The unknown-barcode and manual-create forms ask only for barcode, name, unit price and the unit of measure. Product detail has no pack-link management any more (the `POST/DELETE /api/products/:id/barcodes` endpoints stay for the pack contract and for Excel import).
+- **Unit of measure (יח מדידה):** a label only, stored as exactly `1/N` (`^1/[1-9][0-9]{0,2}<!-- Source of truth for all build sessions. The full original requirements are in docs/SPEC.md. Do not change contracts here without the orchestrator. -->
+# Stock Counter — Architecture & Build Contracts
+
+## Amendments
+These owner decisions came after the original plan below. **Where an amendment conflicts with text further down (the Mac as host, `setup-certs.sh`, `DEPLOY-macOS.md`, launchd, the Mac benchmark steps, session counts), the amendment wins.** The reference-data contract (schema, shared types, lookup interface) was frozen in Wave 1; see `docs/WAVE1-HANDOFF.md`.
+
+### Amendment (2026-12-06): Windows laptop is the host
+The owner switched the production host. **This Windows 11 PC is both the dev machine and the server** (i7, 16 GB RAM, RTX 3060 Laptop 6 GB). **The Mac is dropped**: deployment scripts and docs target Windows only, though the code stays cross-platform. These amendments override the Mac-specific items below.
+- **Wave D (ops)**:
+  - Run as a Windows background service (a Windows service wrapper or Task Scheduler at boot, with auto-restart).
+  - `scripts/setup-certs.ps1`: mkcert via winget, a cert for the PC's LAN IP + hostname + localhost.
+  - `scripts/setup-firewall.ps1`: inbound rules for 8443/8080, Private profile only.
+  - Power guidance: never sleep when plugged in, lid closed = do nothing, network profile = Private.
+  - `docs/DEPLOY-windows.md` replaces `DEPLOY-macOS.md`. Drop the launchd plist and `setup-certs.sh`.
+- **Wave A (AI)**:
+  - The model must fit 6 GB VRAM. Default `qwen2.5vl:3b`.
+  - Benchmark candidates: qwen2.5vl:3b, gemma3:4b, small qwen3-vl variants if available, plus qwen2.5vl:7b to measure the partial-offload slowdown.
+  - Use `keep_alive` to keep the model warm, and a timeout of about 60 s.
+  - `OLLAMA_URL` stays configurable, so a stronger AI machine can be added later.
+- **Wave 4**: install Ollama and run the benchmark on this PC (it is now production).
+- `DATA_DIR` defaults to `%USERPROFILE%\StockCounter-data` (via `os.homedir()`).
+
+### Amendment (2026-12-07): barcode reference data
+- **A local `BarcodeReference` table is approved by the owner.** It is separate from inventory: counted products still live only in their CountSession.
+  - Fields: barcode (normalized GTIN), nameHe, nameEn?, brand/manufacturer, size/unit, retailPriceAgorot?, source, sourceUpdatedAt.
+  - A `ReferenceSource` table tracks each source's sync status.
+  - Both tables, with the shared types and the lookup interface, are in place from Wave 1 (the schema is frozen; session E implements the importers).
+- **Sources:**
+  1. Israeli price-transparency files from chains with 3+ stores (PriceFull XML, gzip/zip, UTF-8/UTF-16). ItemCode must be normalized to a GTIN, with checksum validation.
+  2. The Open Food Facts dump, filtered to Israeli and relevant products. ODbL: attribution must be shown in the app.
+  3. A GS1 Israel adapter slot, disabled until the owner gets access.
+  4. **BarcodeOfIsrael** (free, no key):
+     - The community-layer export `/api/export?layer=community` (ODbL) is downloaded into the reference table.
+     - The live per-barcode API `GET https://barcodeofisrael.co.il/api/v1/barcode/{gtin}` returns name, brand, category and source (no price or size). Status codes: 200, 400, 404, 403 = commercial-only, 503.
+     - Its data is mostly an Open Food Facts mirror, so dedupe by barcode.
+     - Self-imposed limit of 1 req/s and a 5 s timeout.
+     - Session E reads the site's "sources and rights" page before turning on the export.
+  5. **WizStore** (free Developer tier; the owner registers for a personal key; no payment):
+     - `GET https://wizstore.co.il/api/v1/products/{gtin}`, with the key in the `x-api-key` header, **server-side only** (from `.env` / Settings, never sent to the browser).
+     - Limits are 60/min and 1,000/day. The app enforces a daily budget counter.
+     - Terms: non-commercial use; **results may be cached for at most 24 h** and must not be stored in the permanent reference table or compiled into a dataset; show the attribution "מקור: WizStore" with a link.
+     - **Use only the documented API. Never scrape `/p/` or `/search`** (the terms forbid it).
+     - Once a user confirms a name and price for an inventory product, that is the owner's own data and is stored normally.
+  - Live lookups (BarcodeOfIsrael API → WizStore API) run only when online, after the local table misses and before Ollama.
+- **Sync** runs on demand ("Update reference data") and nightly when online. Offline lookups use the local table.
+- **Unknown-barcode lookup order:** current session → past sessions → local reference table → live BarcodeOfIsrael API → live WizStore API (only if a key is set) → Ollama photo recognition → manual.
+  - Ollama is the fallback when the barcode isn't in the data: the user photographs the product.
+  - The AI's suggested name is also fuzzy-matched against the reference table to enrich brand and size.
+- **Retail prices are only ever a hint** (e.g. "Shufersal retail ₪12.90"). The unit-price field is never prefilled.
+- **No AI in Excel import or export** (the owner clarified this).
+- **Data expansion (2026-12-09), see `docs/HANDOFF-DATA.md`:** the catalogue lives in its own SQLite file `stockcounter-reference.db` (not backed up, rebuilt by "Update all"), with two search indexes (everyday sources and the world catalogues). More sources: 21 price-file chain groups, the four Open Facts catalogues worldwide (food, products, beauty, pet food), `LOCAL` (products the team creates teach the table) and UPCitemdb as a live-only fallback (nothing stored). The scheduler catches up a few minutes after a start for the small sources; the 1.5 GB food dump keeps to its 03:30 slot.
+- **New Wave 2 session E, "Reference data":** importers, normalization, sync job, a lookup service used by scan session A, an admin "Reference data" page in Settings (sources, last sync, item counts, update button), the ODbL attribution, and tests. Session A calls E's lookup service through an interface frozen before Wave 2 starts (`ReferenceLookup`, section "Reference data contract" in `docs/WAVE1-HANDOFF.md`).
+
+## Context
+`C:\Users\Ma7mud\Desktop\claude\StockCounter` is empty and not a git repo. Build the full local inventory-counting system from the pasted spec, plus **multi-pack support** (e.g. beer 6-packs).
+Development happens on this Windows 11 PC (Node 24, git, gh; no Ollama or mkcert; 16 GB RAM; RTX 3060 6 GB). Production runs on a MacBook Pro M4 (48 GB) on the LAN.
+I (Opus) orchestrate and review. **Sonnet sessions and subagents write the code.**
+
+## Decisions from your answers
+| Topic | Decision |
+|---|---|
+| Packs | **Product types were removed (owner decision, Dec 2026).** Every new product is a plain product (name, unit price, unit of measure "1/N"). Pack barcodes that were linked earlier still resolve on scan and add N units (the pack contract stays on the server); the UI no longer creates or manages them. |
+| AI during dev | Ollama with a small vision model on this PC. A benchmark script picks the production model on the Mac. |
+| History | An unknown barcode first gets a suggestion from past sessions, before AI runs. A new session can be cloned from an earlier one (quantities reset to 0). Data stays per session. |
+| Build mode | `git init`. One foundation session, then 4 parallel Sonnet sessions in worktrees. I review and merge. |
+| HTTPS | mkcert local CA. Each phone installs the root certificate once. |
+| Language | Hebrew RTL by default, English toggle, saved per user. |
+
+## Stack
+Use the current major versions; sessions check the docs at build time.
+- **Web:** React 19 + TS + Vite + Tailwind v4 + React Router + TanStack Query/Table + react-i18next + Apache ECharts
+- **Server:** Express 5 + TS + Socket.IO + zod + helmet + express-rate-limit
+- **Data:** SQLite (WAL) + Prisma (better-sqlite3 driver adapter) + bcrypt + ExcelJS
+- **Scanning:** `barcode-detector` ponyfill (ZXing-C++ WASM, self-hosted)
+- **AI:** Ollama HTTP API
+- **Tests:** Vitest + supertest + socket.io-client + Playwright
+- **Repo:** npm workspaces
+
+Why some of these:
+- **ECharts:** heatmap, donut and stacked bars all come in one library.
+- **barcode-detector:** uses the native BarcodeDetector where it exists and the same API on iPhone. It's more accurate than the pure-JS ZXing port. Its WASM must be served locally (by default it loads from a CDN), which breaks the offline requirement otherwise.
+- **better-sqlite3:** gives the online backup API.
+
+## Repo layout
+```
+StockCounter/
+  package.json            # workspaces; scripts: dev, build, start, verify, test, test:e2e
+  .env.example
+  packages/shared/src/    # zod schemas, enums (AuditAction, Role, status), money (agorot) utils, API + socket event types
+  apps/server/
+    prisma/schema.prisma, migrations/   # includes raw-SQL triggers + partial unique index
+    src/app.ts, server.ts (HTTPS + HTTP cert/redirect listener), config/env.ts
+    src/db/  src/auth/  src/realtime/socket.ts
+    src/modules/{users,count-sessions,products,scan,ai,audit,analytics,excel,backup,settings}/  (router + service + schemas)
+    scripts/  create-admin, backup, restore, integrity-check, ai-benchmark, setup-certs.sh
+    test/
+  apps/web/src/
+    app/ (router, layout, nav, providers)  api/  realtime/  i18n/{he,en}/<feature>.json
+    components/ (UI kit, QuantityActionSheet, ProductForm, DataTable)
+    features/{auth,dashboard,scanner,products,sessions,activity,excel,analytics,users,settings}/
+  docs/ ARCHITECTURE.md, DEPLOY-macOS.md, LAN-ACCESS.md, AI-MODELS.md, BACKUP-RESTORE.md
+  README.md
+```
+Naming rule: an inventory session is `CountSession` in code ("Inventory Session" in the UI), and a login session is `AuthSession`. Why: this keeps the two kinds of "session" from colliding.
+
+## Data model (Prisma / SQLite)
+Money is stored as **integer agorot** (₪35.90 → 3590), and value = qty × price in integers. Why: no float rounding errors.
+Enum-like fields are String columns, validated by the shared zod enums.
+
+- **User**: id, username (unique, lowercase), displayName, passwordHash, role (ADMIN), isActive, locale (he|en), theme, createdAt, lastLoginAt.
+- **AuthSession**: id = sha256(token), userId, ip, userAgent, deviceId, createdAt, lastSeenAt, expiresAt, revokedAt.
+  - The cookie holds the raw token (httpOnly, secure, sameSite=strict).
+- **CountSession**: id, name, status (ACTIVE|COMPLETED|ARCHIVED), createdById, createdAt, startedAt, endedAt, copiedFromId?.
+  - A partial unique index allows only one ACTIVE session.
+  - Totals are computed with aggregate queries, not stored.
+- **Product**: id, countSessionId, primaryBarcode, name, unitPriceAgorot, quantity, kind (UNIT|PACK), packSize?, version, source (SCAN|MANUAL|IMPORT|COPY), createdAt/ById, updatedAt/ById.
+- **ProductBarcode**: id, countSessionId, productId, barcode, unitsPerScan (1 = the product's own barcode, N = linked pack), label? ("6-pack").
+  - `@@unique(countSessionId, barcode)` means one index guarantees each barcode resolves to exactly one product and multiplier.
+- **AuditEvent** (append-only): id, operationId (shared by every row of one operation), createdAt, userId, username/displayName snapshots, countSessionId?, productId?, barcode?, action, method? (CAMERA|MANUAL|IMPORT…), prevValue?/newValue? (JSON), qtyBefore/qtyDelta/qtyAfter?, unitsPerScan?, priceBefore/priceAfterAgorot?, reason?, authSessionId?, deviceId?, ip?, meta?.
+  - Indexes on (userId,createdAt), (countSessionId,createdAt), (action,createdAt), barcode, productId and operationId.
+  - SQLite `BEFORE UPDATE/DELETE` triggers abort any change, and there are no update or delete endpoints.
+- **ProcessedOperation**: clientOpId (PK), userId, responseJson. This is for idempotency: a double tap or retry returns the first result.
+- **ImportBatch**: preview and commit state for Excel imports.
+- **BackupRecord**: file, size, kind (AUTO|MANUAL|PRE_RESTORE), integrityOk.
+- **AppSetting**: key/value for backup schedule and retention, AI model and thresholds, allowNegative and timezone.
+
+Audit actions are frozen in the shared package:
+- **Auth and users:** LOGIN, LOGIN_FAILED, LOGOUT, USER_CREATE, USER_UPDATE, USER_ACTIVATE, USER_DEACTIVATE, PASSWORD_RESET
+- **Sessions:** SESSION_CREATE, SESSION_COMPLETE, SESSION_REOPEN, SESSION_ARCHIVE, SESSION_DELETE, SESSION_RESTORE (trash = soft delete; added with SERVER_RESTART at the owner's request, 2026-12-08)
+- **Products and scans:** BARCODE_SCAN, PRODUCT_CREATE, PRODUCT_NAME_CHANGE, PRICE_CHANGE, PRODUCT_EDIT, PACK_LINK_ADD, PACK_LINK_REMOVE
+- **Quantity:** QTY_ADD, QTY_REMOVE, QTY_SET, QTY_CORRECTION
+- **AI:** AI_RECOGNITION
+- **Excel:** EXCEL_IMPORT, IMPORT_PRODUCT_CREATE, IMPORT_PRODUCT_UPDATE, EXCEL_EXPORT, REPORT_EXPORT
+- **Admin:** BACKUP_CREATE, BACKUP_RESTORE, SETTINGS_CHANGE, SERVER_RESTART
+
+## Core mechanisms
+
+**Concurrency (10 + 5 + 3 = 18)**
+- ADD and REMOVE are a single atomic statement, run in the same transaction as the audit insert: `UPDATE Product SET quantity = quantity + ?, version = version + 1 WHERE id = ? AND quantity + ? >= 0`.
+  - There's no read-modify-write, so an update can't be lost.
+  - If 0 rows change, the server returns 422 ("would go negative"), unless allowNegative is on.
+- SET and CORRECT send `expectedVersion`. If it doesn't match, the server returns 409 with the current value and who changed it, and the UI asks "still set it to Z?".
+- SQLite settings: WAL, busy_timeout 5000, foreign_keys ON.
+- Socket events are emitted only after the transaction commits.
+
+**Packs**
+- A scan resolves the barcode to (product, unitsPerScan).
+- **Linked pack:** "Add 1" adds 6 units to the single product. The event records unitsPerScan=6 and qtyDelta=6.
+  - Manual counting on these products offers "packs + singles", and the server computes the units.
+). Quick buttons 1/1 (the highlighted default), 1/6, 1/24 and a custom `1/__` (digits only, 1 to 999). It never changes the quantity math. Older stored values (יחידה / מארז / קרטון / free text) stay readable and are exported as stored; editing such a product requires picking a new 1/N.
 
 **Scan flow**
 - POST /scan logs BARCODE_SCAN (camera or manual entry) and returns either:

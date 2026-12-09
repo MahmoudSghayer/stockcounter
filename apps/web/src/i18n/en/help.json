@@ -1,0 +1,35 @@
+{
+  "title": "First time on this phone?",
+  "subtitle": "How to open the camera scanner",
+  "intro": "The scanner uses the phone's camera, and a browser only allows that on a secure (https) address. This app's secure address uses its own certificate, so the phone shows a warning the FIRST time. The warning is expected: it only says the certificate was not issued by a public company. Tap through it once; the phone remembers your choice.",
+  "hebrewPhone": "On a phone set to Hebrew the same words appear in Hebrew: look for the same buttons in the same places.",
+  "stepLabel": "Step {{n}}",
+  "iphone": {
+    "heading": "iPhone (Safari)",
+    "s1": "The page says \"This Connection Is Not Private\". Tap Show Details.",
+    "s2": "In the text that opens, tap \"visit this website\".",
+    "s3": "A box asks once more: tap Visit Website. (If the phone asks for its code or Face ID, that is only Apple making sure it is you.)",
+    "art1": "Show Details",
+    "art2": "visit this website",
+    "art3": "Visit Website",
+    "title": "This Connection Is Not Private"
+  },
+  "android": {
+    "heading": "Android (Chrome)",
+    "s1": "The page says \"Your connection is not private\". Tap Advanced.",
+    "s2": "At the bottom tap \"Proceed to ... (unsafe)\".",
+    "art1": "Advanced",
+    "art2": "Proceed (unsafe)",
+    "title": "Your connection is not private"
+  },
+  "then": {
+    "heading": "Then",
+    "camera": "The browser asks to use the camera: tap Allow. The camera opens inside the page and scans barcodes by itself.",
+    "once": "Next time there is no warning on this phone. If the address of this PC changes, the PC prepares a new certificate by itself, and the warning may appear once more."
+  },
+  "go": "Open the camera scanner",
+  "goNone": "Open the app on the secure address first (ask whoever set it up), then this button takes you to the scanner.",
+  "back": "Back to the login page",
+  "link": "First time on this phone? How to open the camera scanner",
+  "illustration": "Drawing of the warning page with the button to tap"
+}

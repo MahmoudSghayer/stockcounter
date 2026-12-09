@@ -26,7 +26,7 @@ const template = readFileSync(TEMPLATE_PATH);
 function makeRows(count: number): NotebookRow[] {
   return Array.from({ length: count }, (_unused, i) => ({
     name: `מוצר ${i + 1}`,
-    unit: i % 2 === 0 ? 'יחידה' : 'קרטון',
+    unit: i % 2 === 0 ? '1/1' : '1/6',
     quantity: i + 1,
     unitPriceAgorot: 100 * (i + 1) + 5,
     scanner: i % 3 === 0 ? 'סופר 1' : 'סופר 2',
@@ -99,7 +99,7 @@ describe('notebook workbook: pages', () => {
   });
 
   it('escapes XML in names and drops control characters', async () => {
-    const { workbook } = await load([{ name: 'A & B <שמן> "x"\u0001', unit: 'יחידה', quantity: 1, unitPriceAgorot: 100, scanner: 'a<b', firstCountedAt: new Date() }]);
+    const { workbook } = await load([{ name: 'A & B <שמן> "x"\u0001', unit: '1/1', quantity: 1, unitPriceAgorot: 100, scanner: 'a<b', firstCountedAt: new Date() }]);
     const sheet = workbook.worksheets[0]!;
     expect(text(sheet, 'B4')).toBe('A & B <שמן> "x"');
     expect(text(sheet, 'H4')).toBe('a<b');
@@ -179,7 +179,7 @@ describe('notebook rows: one per worker per product', () => {
   const product = (id: string, quantity: number, over: Partial<NotebookProduct> = {}): NotebookProduct => ({
     id,
     name: `P-${id}`,
-    unitLabel: 'יחידה',
+    unitLabel: '1/1',
     unitPriceAgorot: 500,
     quantity,
     createdAt: t(0),
@@ -201,7 +201,7 @@ describe('notebook rows: one per worker per product', () => {
       ['סופר 2', 5],
       ['סופר 1', 7],
     ]);
-    expect(rows.every((r) => r.name === 'P-a' && r.unit === 'יחידה' && r.unitPriceAgorot === 500)).toBe(true);
+    expect(rows.every((r) => r.name === 'P-a' && r.unit === '1/1' && r.unitPriceAgorot === 500)).toBe(true);
   });
 
   it('drops zero nets', () => {
@@ -264,7 +264,7 @@ describe('GET /api/excel/export/template', () => {
     const milk = await createProduct(app, { countSessionId: session.id, userId: a.user.id, name: 'חלב', unitPriceAgorot: 690, quantity: 12 });
     const eggs = await createProduct(app, { countSessionId: session.id, userId: a.user.id, name: 'ביצים', unitPriceAgorot: 1990, quantity: 8 });
     const empty = await createProduct(app, { countSessionId: session.id, userId: a.user.id, name: 'ריק', quantity: 0 });
-    await app.prisma.product.update({ where: { id: milk.id }, data: { unitLabel: 'קרטון' } });
+    await app.prisma.product.update({ where: { id: milk.id }, data: { unitLabel: '1/6' } });
     let n = 0;
     const event = (user: typeof a.user, product: { id: string; primaryBarcode: string }, qtyDelta: number, action = 'QTY_ADD') => {
       n += 1;
@@ -307,7 +307,7 @@ describe('GET /api/excel/export/template', () => {
     const sheet = (await readWorkbook(res.body as Buffer)).worksheets[0]!;
     expect(text(sheet, 'A2')).toBe(`${PAGE_PREFIX}1 מתוך 1`);
     // milk first counted earliest: a 8, b 4; then eggs as ONE row (fallback) with both names; "ריק" has quantity 0: excluded
-    expect([text(sheet, 'B4'), text(sheet, 'C4'), text(sheet, 'D4'), text(sheet, 'E4'), text(sheet, 'H4')]).toEqual(['חלב', 'קרטון', 8, 6.9, 'סופר 1']);
+    expect([text(sheet, 'B4'), text(sheet, 'C4'), text(sheet, 'D4'), text(sheet, 'E4'), text(sheet, 'H4')]).toEqual(['חלב', '1/6', 8, 6.9, 'סופר 1']);
     expect([text(sheet, 'B5'), text(sheet, 'D5'), text(sheet, 'H5')]).toEqual(['חלב', 4, 'סופר 2']);
     expect([text(sheet, 'B6'), text(sheet, 'C6'), text(sheet, 'D6'), text(sheet, 'E6'), text(sheet, 'H6')]).toEqual(['ביצים', null, 8, 19.9, 'סופר 1, סופר 2']);
     expect(text(sheet, 'B7')).toBeNull();
@@ -317,6 +317,19 @@ describe('GET /api/excel/export/template', () => {
     expect(events).toHaveLength(1);
     expect(events[0]?.userId).toBe(a.user.id);
     expect(JSON.parse(events[0]?.newValue ?? '{}')).toMatchObject({ kind: 'COUNT_NOTEBOOK_TEMPLATE', rows: 3, pages: 1 });
+  });
+
+  it('a product that still carries an older unit label (יחידה / מארז / קרטון / free text) exports it exactly as stored', async () => {
+    const { a, session, milk, eggs } = await scenario();
+    await app.prisma.product.update({ where: { id: milk.id }, data: { unitLabel: 'קרטון' } });
+    await app.prisma.product.update({ where: { id: eggs.id }, data: { unitLabel: 'ק"ג' } });
+    const res = await asBinary(a.agent.get('/api/excel/export/template').query({ countSessionId: session.id }));
+    expect(res.status).toBe(200);
+    const sheet = (await readWorkbook(res.body as Buffer)).worksheets[0]!;
+    // milk: two rows (a 8, b 4); eggs: one row. The unit is NOT converted to 1/N and not translated.
+    expect([text(sheet, 'B4'), text(sheet, 'C4'), text(sheet, 'D4')]).toEqual(['חלב', 'קרטון', 8]);
+    expect([text(sheet, 'B5'), text(sheet, 'C5'), text(sheet, 'D5')]).toEqual(['חלב', 'קרטון', 4]);
+    expect([text(sheet, 'B6'), text(sheet, 'C6'), text(sheet, 'D6')]).toEqual(['ביצים', 'ק"ג', 8]);
   });
 
   it('works for a session that is not the active one, and for an empty session (the blank template)', async () => {

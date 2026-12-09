@@ -100,6 +100,10 @@
     "timezone": {
       "label": "Time zone",
       "hint": "Used for the daily buckets of backups and for the dates in Excel exports."
+    },
+    "redirectHttps": {
+      "label": "Send phones to the secure (https) address",
+      "hint": "On by default: a phone that opens the plain http address is sent to https, where the live camera scanner works. Switch it off only if the redirect ever causes trouble."
     }
   },
   "reference": {

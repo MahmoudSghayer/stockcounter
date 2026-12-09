@@ -30,7 +30,7 @@ export function makeProduct(overrides: Partial<ProductDto> = {}): ProductDto {
     valueAgorot: 12 * 490,
     kind: 'UNIT',
     packSize: null,
-    unitLabel: 'יחידה',
+    unitLabel: '1/1',
     version: 3,
     source: 'MANUAL',
     createdAt: '2026-12-06T10:00:00.000Z',

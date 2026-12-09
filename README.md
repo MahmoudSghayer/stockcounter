@@ -8,10 +8,10 @@ computers on the same Wi-Fi use it in the browser. Nothing goes to the cloud.
 - **Counting:** barcode scanner (EAN-13/8, UPC-A/E, Code 128…), manual entry, multi-packs (a 6-pack barcode adds 6
   units to one product), exact prices in ₪ (stored as integer agorot), no lost updates when many people count at once.
 - **Unknown products:** history from earlier sessions → local reference data → live sources (BarcodeOfIsrael, WizStore) → typing the name.
-- **Printable count notebook:** the count written into the owner's own Excel template (Excel page → Export).
+- **Printable count notebook:** the count written into the owner's own Excel template (Excel page → "Count book" tab, or the "Printable count book" button of a session): the only export.
 - **Audit:** every change, who made it and when; admin analytics per user.
 - **Excel:** import a product list (Hebrew or English headers, preview, you decide what happens to products that already
-  exist) and export any session as a four-sheet workbook.
+  exist). The old four-sheet workbook and the import template are no longer offered in the UI (the server routes remain).
 - **Backups:** automatic, consistent backups every 2 hours with retention, one-click restore, integrity checks.
 - **Hebrew (right-to-left) by default**, English with one click, light and dark themes.
 

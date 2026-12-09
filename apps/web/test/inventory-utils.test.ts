@@ -180,9 +180,8 @@ describe('formatters and list state', () => {
 
   it('turns the list state into the products query (empty values are left out)', () => {
     expect(toSearchParams(DEFAULT_LIST_STATE)).toEqual({ sort: 'name', order: 'asc', page: 1, pageSize: 30 });
-    expect(toSearchParams({ q: 'milk', kind: 'PACK', sort: 'value', order: 'desc', page: 2 }, 's1')).toEqual({
+    expect(toSearchParams({ q: 'milk', sort: 'value', order: 'desc', page: 2 }, 's1')).toEqual({
       q: 'milk',
-      kind: 'PACK',
       countSessionId: 's1',
       sort: 'value',
       order: 'desc',

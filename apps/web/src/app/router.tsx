@@ -2,6 +2,7 @@ import { lazy } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import LoginPage from '../features/auth/LoginPage';
+import HttpsHelpPage from '../features/help/HttpsHelpPage';
 import { RequireAdmin, RequireAuth } from '../features/auth/RequireAuth';
 import { AppLayout } from './AppLayout';
 
@@ -35,6 +36,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      {/* Public and NOT redirected to https by the server: a phone reads it BEFORE it has passed the certificate warning. */}
+      <Route path="/help/https" element={<HttpsHelpPage />} />
       <Route
         element={
           <RequireAuth>

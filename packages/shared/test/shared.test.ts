@@ -84,12 +84,14 @@ describe('request schemas', () => {
     expect(passwordSchema.safeParse('א'.repeat(40)).success).toBe(false);
   });
 
-  it('requires packSize for PACK products and forbids it for UNIT', () => {
+  it('creates plain products only: kind and packSize are no longer accepted', () => {
     const base = { clientOpId: 'op-12345678', barcode: '7290000000001', name: 'Beer', unitPriceAgorot: 1200 };
     expect(createProductSchema.safeParse({ ...base }).success).toBe(true);
+    expect(createProductSchema.safeParse({ ...base, unitLabel: '1/6' }).success).toBe(true);
     expect(createProductSchema.safeParse({ ...base, kind: 'PACK' }).success).toBe(false);
-    expect(createProductSchema.safeParse({ ...base, kind: 'PACK', packSize: 6 }).success).toBe(true);
-    expect(createProductSchema.safeParse({ ...base, kind: 'UNIT', packSize: 6 }).success).toBe(false);
+    expect(createProductSchema.safeParse({ ...base, kind: 'PACK', packSize: 6 }).success).toBe(false);
+    expect(createProductSchema.safeParse({ ...base, kind: 'UNIT' }).success).toBe(false);
+    expect(createProductSchema.safeParse({ ...base, packSize: 6 }).success).toBe(false);
   });
 
   it('validates quantity operations', () => {

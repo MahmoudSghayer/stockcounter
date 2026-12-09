@@ -3,6 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { createApp } from './app.js';
 import { startCertHelper } from './certs/helper-server.js';
+import { checkCertificate, startCertificateWatcher } from './certs/follow-ip.js';
 import { listLanIPv4 } from './certs/lan.js';
 import { loadConfig, loadDotEnv } from './config/env.js';
 import type { AppContext } from './context.js';
@@ -51,12 +52,17 @@ async function main(): Promise<void> {
   const servers: Array<http.Server | https.Server> = [];
   const data = `data: ${config.dataDir}`;
 
+  let certWatcher: { stop: () => void } | null = null;
   if (config.tls) {
+    // The certificate follows the IP: before the first connection (a new Wi-Fi, a hotspot) and every 5 minutes after it.
+    const log = (message: string): void => console.log(message);
+    checkCertificate({ config, log, reload: () => undefined });
     const secure = https.createServer({ cert: readFileSync(config.tls.certFile), key: readFileSync(config.tls.keyFile) }, app);
     realtime.attach(secure);
     await listenOn(secure, config.host, config.httpsPort);
     servers.push(secure);
-    console.log(`[server] https://${config.host}:${config.httpsPort} (optional HTTPS, live camera scanning) (${config.nodeEnv}); ${data}`);
+    certWatcher = startCertificateWatcher({ config, log, reload: (cert, key) => secure.setSecureContext({ cert, key }) });
+    console.log(`[server] https://${config.host}:${config.httpsPort} (live camera scanning; phones are sent here from the HTTP address) (${config.nodeEnv}); ${data}`);
   }
 
   const api = http.createServer(app);
@@ -116,7 +122,10 @@ async function main(): Promise<void> {
 
   const shutdown = createGracefulShutdown({
     servers: () => (certHelper ? [...servers, certHelper] : servers),
-    stopReference: () => reference.stop(),
+    stopReference: () => {
+      certWatcher?.stop();
+      return reference.stop();
+    },
     closeRealtime: () => realtime.close(),
     disconnectDb: () => Promise.all([referenceData.$disconnect(), prisma.$disconnect()]),
     exit: (code) => process.exit(code),

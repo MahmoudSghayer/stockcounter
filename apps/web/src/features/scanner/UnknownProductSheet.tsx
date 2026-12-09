@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState } from 'react'; // unknown barcode flow: plain products only
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { composeProductName, formatILS } from '@stockcounter/shared';
@@ -50,8 +50,8 @@ function Notice({ tone, lines }: { tone: Tone; lines: string[] }) {
 /**
  * The unknown-barcode flow. Order of help: earlier sessions (the owner's own data), reference data (suggestions with
  * their source shown), then a photo for the local AI, and always manual entry. Whatever fills the form, the person
- * confirms it; a reference price is only ever a hint. Finishing creates the product (single / standalone pack /
- * pack of an existing product) and hands over to the quantity step.
+ * confirms it; a reference price is only ever a hint. Finishing creates a plain product (name, unit price, unit of
+ * measure 1/N) and hands over to the quantity step. There is no product type and no pack linking here any more.
  */
 export function UnknownProductSheet({ scan, method, onClose, onCreated }: UnknownProductSheetProps) {
   const { t, i18n } = useTranslation('scanner');
@@ -73,14 +73,11 @@ export function UnknownProductSheet({ scan, method, onClose, onCreated }: Unknow
     setPrefill(next);
   };
 
-  const fromHistory = (h: HistorySuggestion, linkToCurrent: boolean): Prefill => {
+  const fromHistory = (h: HistorySuggestion): Prefill => {
     if (h.unitsPerScan > 1) {
-      if (linkToCurrent && h.currentSessionProduct) {
-        return { initial: { barcode: scan.barcode, mode: 'packOfExisting', existingProduct: h.currentSessionProduct, unitsPerScan: h.unitsPerScan, label: h.packLabel ?? '' } };
-      }
-      // The unit product is not in this count: the scanned code becomes a pack product of its own.
+      // It used to be a pack barcode of another product: the price on record is the unit price of THAT product, so it is only a hint.
       return {
-        initial: { barcode: scan.barcode, name: h.name, mode: 'standalonePack', packSize: h.unitsPerScan },
+        initial: { barcode: scan.barcode, name: h.name },
         priceHint: t('unknown.history.price', { price: money(h.unitPriceAgorot) }),
         notice: { tone: 'info', lines: [t('unknown.history.packNote', { units: h.unitsPerScan, label: h.packLabel ?? '', name: h.name })] },
       };
@@ -90,8 +87,6 @@ export function UnknownProductSheet({ scan, method, onClose, onCreated }: Unknow
         barcode: scan.barcode,
         name: h.name,
         unitPriceAgorot: h.unitPriceAgorot, // the owner's own earlier price: fine to prefill
-        mode: h.kind === 'PACK' ? 'standalonePack' : 'single',
-        ...(h.packSize ? { packSize: h.packSize } : {}),
       },
     };
   };
@@ -107,24 +102,12 @@ export function UnknownProductSheet({ scan, method, onClose, onCreated }: Unknow
     setSubmitting(true);
     setError(null);
     try {
-      if (value.mode === 'packOfExisting') {
-        const result = await productsApi.addPackLink(value.productId, {
-          clientOpId: opId.current,
-          barcode: value.barcode,
-          unitsPerScan: value.unitsPerScan,
-          ...(value.label ? { label: value.label } : {}),
-        });
-        onCreated({ product: result.product, barcode: value.barcode });
-        return;
-      }
       const result = await productsApi.create({
         clientOpId: opId.current,
         barcode: value.barcode,
         name: value.name,
         unitPriceAgorot: value.unitPriceAgorot,
-        kind: value.mode === 'standalonePack' ? 'PACK' : 'UNIT',
         unitLabel: value.unitLabel,
-        ...(value.mode === 'standalonePack' ? { packSize: value.packSize } : {}),
         source: 'SCAN',
         method,
       });
@@ -176,10 +159,7 @@ export function UnknownProductSheet({ scan, method, onClose, onCreated }: Unknow
           <section className="space-y-2 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
             <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t('unknown.history.title')}</h3>
             <p className="text-lg font-semibold">{history.name}</p>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              {money(history.unitPriceAgorot)}
-              {history.kind === 'PACK' && history.packSize ? ` · ${t('unknown.history.packKind', { count: history.packSize })}` : ''}
-            </p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">{money(history.unitPriceAgorot)}</p>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {t('unknown.history.from', {
                 session: history.sessionName,
@@ -190,12 +170,7 @@ export function UnknownProductSheet({ scan, method, onClose, onCreated }: Unknow
               <p className="text-sm font-medium">{t('unknown.history.packNote', { units: history.unitsPerScan, label: history.packLabel ?? '', name: history.name })}</p>
             ) : null}
             <div className="grid gap-2 pt-1">
-              {history.unitsPerScan > 1 && history.currentSessionProduct ? (
-                <Button size="lg" onClick={() => openForm(fromHistory(history, true))}>
-                  {t('unknown.history.linkExisting', { name: history.currentSessionProduct.name, units: history.unitsPerScan })}
-                </Button>
-              ) : null}
-              <Button size="lg" variant={history.unitsPerScan > 1 && history.currentSessionProduct ? 'secondary' : 'primary'} onClick={() => openForm(fromHistory(history, false))}>
+              <Button size="lg" onClick={() => openForm(fromHistory(history))}>
                 {t('unknown.history.use')}
               </Button>
             </div>

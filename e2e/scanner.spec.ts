@@ -124,6 +124,7 @@ test.describe('the camera shows a barcode nobody has counted yet', () => {
     await sheet.getByRole('button', { name: 'Enter the details by hand' }).click();
     await sheet.getByLabel('Product name').fill('Tahini 250g');
     await sheet.getByLabel(/Price per unit/).fill('12.50');
+    await sheet.getByRole('button', { name: /^1\/1/ }).click(); // the unit of measure must be confirmed (1/1 is only the highlighted default)
     await sheet.getByRole('button', { name: 'Save product' }).click();
 
     // Straight on to the quantity step for the new product.

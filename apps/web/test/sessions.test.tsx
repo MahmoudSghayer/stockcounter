@@ -273,7 +273,7 @@ describe('session detail', () => {
     expect(server.last('GET', '/api/products')?.query.get('countSessionId')).toBe('s2');
     expect(screen.queryByRole('button', { name: /Update quantity of/ })).toBeNull();
     expect(screen.getByText(/This session is completed, so it is read-only/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Excel export and import' }).getAttribute('href')).toBe('/excel?session=s2');
+    expect(screen.getByRole('link', { name: 'Printable count book' }).getAttribute('href')).toBe('/excel?tab=notebook&session=s2');
     expect(screen.getByText(/Started by Dana Levi/)).toBeTruthy();
   });
 

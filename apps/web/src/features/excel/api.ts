@@ -7,7 +7,6 @@ import type {
   ImportPreviewResponse,
   ImportRowsQuery,
   ImportRowsResponse,
-  Locale,
 } from '@stockcounter/shared';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, api } from '../../api/client';
@@ -92,14 +91,6 @@ export async function downloadFile(path: string, query: Record<string, string | 
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return name;
-}
-
-export function downloadTemplate(lang: Locale): Promise<string> {
-  return downloadFile('/excel/import/template', { lang }, `stockcounter-import-template-${lang}.xlsx`);
-}
-
-export function downloadExport(countSessionId: string, lang: Locale): Promise<string> {
-  return downloadFile('/excel/export', { countSessionId, lang }, 'stockcounter-export.xlsx');
 }
 
 /** The owner's printable count notebook (their own template, filled) of one session. */

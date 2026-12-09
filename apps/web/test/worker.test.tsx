@@ -83,7 +83,7 @@ describe('a worker in the sessions screens', () => {
     expect(await screen.findByRole('button', { name: 'Update quantity of Beer 330ml' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Complete the session' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New session based on this one' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Excel export and import' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Printable count book' })).toBeNull();
     expect(screen.getByText(/Only administrators can start, complete, reopen or archive sessions/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open the products' })).toBeTruthy();
   });
@@ -188,7 +188,7 @@ describe('a worker with products', () => {
     await user.click(screen.getByRole('link', { name: /Beer 330ml/ })); // the card's link also names the barcode
     expect(await screen.findByRole('button', { name: 'Edit name and price' })).toBeTruthy(); // editing
     expect(screen.getByRole('button', { name: 'Add, set or correct the quantity' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Link a pack' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Link a pack' })).toBeNull(); // pack linking is gone from the UI
     expect(screen.queryByText('Product history')).toBeNull(); // the audit API is admin-only
     expect(server.to('GET', '/api/audit')).toHaveLength(0);
   });
@@ -216,7 +216,7 @@ describe('a worker with products', () => {
     await user.type(await screen.findByLabelText('Barcode'), '7290000000123');
     await user.type(screen.getByLabelText('Product name'), 'Tahini');
     await user.type(screen.getByLabelText('Price per unit (₪)'), '12.50');
-    await user.click(screen.getByRole('button', { name: /^Unit/ }));
+    await user.click(screen.getByRole('button', { name: /^1\/1/ }));
     await user.click(screen.getByRole('button', { name: 'Save product' }));
     await waitFor(() => expect(server.to('POST', '/api/products')).toHaveLength(1));
   });

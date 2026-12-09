@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -13,9 +13,13 @@ import { CameraErrorPanel } from '../src/features/scanner/CameraErrorPanel';
 import ScannerPage from '../src/features/scanner/ScannerPage';
 import { UnknownProductSheet } from '../src/features/scanner/UnknownProductSheet';
 import { scanApi } from '../src/features/scanner/api';
+import { useScanLoop } from '../src/features/scanner/useScanLoop';
+import type { DetectedCode } from '../src/features/scanner/detector';
 import i18n from '../src/i18n';
 
 vi.mock('../src/api/sessions', () => ({ useActiveSession: vi.fn() }));
+// The ZXing decoder (WASM) is covered by the browser e2e: here the page's reaction to what the scan loop reports.
+vi.mock('../src/features/scanner/useScanLoop', () => ({ useScanLoop: vi.fn() }));
 beforeAll(async () => {
   await i18n.changeLanguage('en');
 });
@@ -46,7 +50,7 @@ function product(overrides: Partial<ProductDto> = {}): ProductDto {
     valueAgorot: 5880,
     kind: 'UNIT',
     packSize: null,
-    unitLabel: 'יחידה',
+    unitLabel: '1/1',
     version: 1,
     source: 'MANUAL',
     createdAt: '2026-12-06T10:00:00.000Z',
@@ -178,17 +182,19 @@ describe('UnknownProductSheet: suggestions first', () => {
     expect(screen.getByText(/Shelf price \(a hint only\): .*12\.90/)).toBeTruthy();
   });
 
-  it('a former pack barcode whose unit product is in this count offers one tap to link it as a pack', async () => {
+  it('a former pack barcode no longer offers pack linking: only the details are reused, the price stays a hint, and a plain product is created', async () => {
     const beer = product();
     const packHistory: HistorySuggestion = { ...history, name: 'Beer 330ml', unitsPerScan: 6, packLabel: '6-pack', primaryBarcode: beer.primaryBarcode, currentSessionProduct: beer };
-    const { onCreated } = openSheet(unknownScan({ history: packHistory }));
-    const addPackLink = vi.spyOn(productsApi, 'addPackLink').mockResolvedValue({ product: beer });
+    openSheet(unknownScan({ history: packHistory }));
 
-    await userEvent.click(screen.getByRole('button', { name: /Link as a pack of "Beer 330ml" \(×6\)/ }));
-    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Pack of an existing product' }).checked).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: /^Link/ }));
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ product: beer, barcode: '5901234123457' }));
-    expect(addPackLink).toHaveBeenCalledWith('p1', expect.objectContaining({ barcode: '5901234123457', unitsPerScan: 6 }));
+    expect(screen.queryByRole('button', { name: /Link as a pack/ })).toBeNull();
+    expect(screen.getByText(/This used to be a pack barcode of 6 units/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Use these details' }));
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText('Product type')).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>('Product name').value).toBe('Beer 330ml');
+    expect(screen.getByLabelText<HTMLInputElement>(/Price per unit/).value).toBe(''); // the unit price of ANOTHER product: a hint only
+    expect(screen.getByText(/Earlier price/)).toBeTruthy();
   });
 
   it('there is no photo and no AI step: the choices are the suggestions and typing the name', () => {
@@ -210,7 +216,7 @@ describe('UnknownProductSheet: creating the product', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enter the details by hand' }));
     await userEvent.type(screen.getByLabelText('Product name'), 'Milk');
     await userEvent.type(screen.getByLabelText(/Price per unit/), '5');
-    await userEvent.click(screen.getByRole('button', { name: /^Unit/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^1\/1/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save product' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ product: existing, barcode: '5901234123457' }));
   });
@@ -348,7 +354,7 @@ describe('ScannerPage: the quantity panel opens by itself after a scan', () => {
   it('a product with no unit yet: the panel asks ONCE for the unit before the first count (nothing is added until it is chosen)', async () => {
     const noUnit = ean(product({ unitLabel: null, version: 1 }));
     vi.spyOn(scanApi, 'scan').mockResolvedValue(found(noUnit, UNIT));
-    const withUnit = { ...noUnit, unitLabel: 'קרטון', version: 2 };
+    const withUnit = { ...noUnit, unitLabel: '1/24', version: 2 };
     const update = vi.spyOn(productsApi, 'update').mockResolvedValue({ product: withUnit });
     const apply = vi.spyOn(productsApi, 'applyQuantity').mockResolvedValue(answer(withUnit, 1));
     renderWithProviders(<ScannerPage />);
@@ -356,19 +362,21 @@ describe('ScannerPage: the quantity panel opens by itself after a scan', () => {
 
     const gate = await screen.findByTestId('unit-gate');
     expect(screen.queryByTestId('quick-panel')).toBeNull();
-    // big quick buttons + "Other"; the default for a single product is only suggested
-    expect(within(gate).getByRole('button', { name: /^Unit/ }).getAttribute('aria-pressed')).toBe('false');
-    expect(within(gate).getByRole('button', { name: /^Pack/ })).toBeTruthy();
-    expect(within(gate).getByRole('button', { name: /^Carton/ })).toBeTruthy();
-    expect(within(gate).getByRole('button', { name: 'Other' })).toBeTruthy();
+    // big quick buttons 1/1, 1/6, 1/24 and a custom 1/__ (the old ones are gone); 1/1 is only highlighted, not chosen
+    expect(within(gate).getByRole('button', { name: /^1\/1/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(within(gate).getByRole('button', { name: /^1\/1/ }).textContent).toContain('Default');
+    expect(within(gate).getByRole('button', { name: '1/6' })).toBeTruthy();
+    expect(within(gate).getByRole('button', { name: '1/24' })).toBeTruthy();
+    expect(within(gate).getByRole('button', { name: '1/__' })).toBeTruthy();
+    for (const old of [/^Unit/, /^Pack/, /^Carton/, /^Other/]) expect(within(gate).queryByRole('button', { name: old })).toBeNull();
     const confirm = within(gate).getByTestId('unit-confirm');
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
 
-    await userEvent.click(within(gate).getByRole('button', { name: /^Carton/ }));
+    await userEvent.click(within(gate).getByRole('button', { name: '1/24' }));
     await userEvent.click(confirm);
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
     expect(update.mock.calls[0]?.[0]).toBe('p1');
-    expect(update.mock.calls[0]?.[1]).toMatchObject({ unitLabel: 'קרטון', expectedVersion: 1 });
+    expect(update.mock.calls[0]?.[1]).toMatchObject({ unitLabel: '1/24', expectedVersion: 1 });
     expect(apply).not.toHaveBeenCalled();
 
     // now the normal quick panel, once
@@ -376,6 +384,32 @@ describe('ScannerPage: the quantity panel opens by itself after a scan', () => {
     expect(screen.queryByTestId('unit-gate')).toBeNull();
     await userEvent.click(screen.getByTestId('quick-plus-one'));
     await waitFor(() => expect(apply).toHaveBeenCalledTimes(1));
+  });
+
+  it('the unit prompt takes a custom 1/__ (digits only): 4 saves "1/4", while letters, 0 and 1000 cannot be confirmed', async () => {
+    const noUnit = ean(product({ unitLabel: null, version: 1 }));
+    vi.spyOn(scanApi, 'scan').mockResolvedValue(found(noUnit, UNIT));
+    const withUnit = { ...noUnit, unitLabel: '1/4', version: 2 };
+    const update = vi.spyOn(productsApi, 'update').mockResolvedValue({ product: withUnit });
+    renderWithProviders(<ScannerPage />);
+    await lookUp(UNIT);
+
+    const gate = await screen.findByTestId('unit-gate');
+    const confirm = within(gate).getByTestId<HTMLButtonElement>('unit-confirm');
+    await userEvent.click(within(gate).getByRole('button', { name: '1/__' }));
+    const input = within(gate).getByLabelText<HTMLInputElement>('The number after 1/ (whole number, 1 to 999)');
+    expect(input.getAttribute('inputmode')).toBe('numeric');
+    for (const bad of ['abc', '0', '1000']) {
+      await userEvent.clear(input);
+      await userEvent.type(input, bad);
+      expect(confirm.disabled, bad).toBe(true);
+    }
+    await userEvent.clear(input);
+    await userEvent.type(input, '4');
+    expect(confirm.disabled).toBe(false);
+    await userEvent.click(confirm);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[1]).toMatchObject({ unitLabel: '1/4', expectedVersion: 1 });
   });
 
   it('scan → the panel opens by itself → Enter adds 1 → the field is focused again for the next scan (no touching the screen)', async () => {
@@ -432,7 +466,7 @@ describe('ScannerPage: the quantity panel opens by itself after a scan', () => {
     expect(screen.queryByLabelText(/quantity/i)).toBeNull();
     await userEvent.type(screen.getByLabelText('Product name'), 'Milk');
     await userEvent.type(screen.getByLabelText(/Price per unit/), '5');
-    await userEvent.click(screen.getByRole('button', { name: /^Unit/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^1\/1/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save product' }));
 
     expect(await screen.findByTestId('quick-panel')).toBeTruthy();
@@ -546,6 +580,101 @@ describe('ScannerPage', () => {
     } finally {
       if (original) Object.defineProperty(navigator, 'mediaDevices', original);
       else Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  /** A fake camera: a stream with one video track that has a torch. */
+  function fakeCamera() {
+    const track = { stop: vi.fn(), getCapabilities: () => ({ torch: true }), getSettings: () => ({ deviceId: 'cam-back' }), applyConstraints: vi.fn(() => Promise.resolve()) };
+    const stream = { getTracks: () => [track], getVideoTracks: () => [track] };
+    const getUserMedia = vi.fn(() => Promise.resolve(stream));
+    const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia, enumerateDevices: () => Promise.resolve([]) }, configurable: true });
+    return {
+      getUserMedia,
+      track,
+      restore: () => {
+        if (original) Object.defineProperty(navigator, 'mediaDevices', original);
+        else Reflect.deleteProperty(navigator, 'mediaDevices');
+      },
+    };
+  }
+
+  it('on a SECURE page the live camera opens by itself (rear camera, torch offered), scans continuously and a read opens the quantity panel', async () => {
+    setSession({ id: 's1', name: 'Sample inventory' });
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    const camera = fakeCamera();
+    const p = product({ barcodes: [{ id: 'b1', barcode: '5901234123457', unitsPerScan: 1, label: null }], primaryBarcode: '5901234123457' });
+    const scan = vi.spyOn(scanApi, 'scan').mockResolvedValue({ status: 'FOUND', barcode: '5901234123457', product: p, matchedBarcode: '5901234123457', unitsPerScan: 1 } as never);
+    try {
+      renderWithProviders(<ScannerPage />);
+      // no button to press: the camera starts on its own, on the rear camera
+      await waitFor(() => expect(camera.getUserMedia).toHaveBeenCalledTimes(1));
+      expect((camera.getUserMedia.mock.calls[0] as unknown as [MediaStreamConstraints])[0].video).toMatchObject({ facingMode: { ideal: 'environment' } });
+      expect(screen.getByTestId('scanner-video')).toBeTruthy();
+      expect(await screen.findByRole('button', { name: 'Turn flashlight on' })).toBeTruthy(); // the torch, where the camera has one
+      expect(screen.queryByTestId('https-card')).toBeNull(); // nothing to open: this IS the secure page
+      expect(screen.getByTestId('scan-input')).toBeTruthy(); // the Bluetooth scanner field is there as an extra
+      expect(screen.getByTestId('scanner-help-link').getAttribute('href')).toBe('/help/https');
+
+      // the scan loop is running (camera ready, no sheet, nothing pending) and a read goes the normal way
+      await waitFor(() => expect(vi.mocked(useScanLoop).mock.calls.at(-1)?.[1]).toBe(true));
+      const onCodes = vi.mocked(useScanLoop).mock.calls.at(-1)?.[2] as (codes: DetectedCode[]) => void;
+      act(() => onCodes([{ text: '5901234123457', format: 'ean_13' }]));
+      await screen.findByTestId('quick-panel'); // the quantity panel opened by itself
+      expect(scan).toHaveBeenCalledWith(expect.objectContaining({ barcode: '5901234123457', method: 'CAMERA', format: 'ean_13' }));
+      // while the panel is open reading is paused, and the same code again is the 2.5 s duplicate: no second request
+      await waitFor(() => expect(vi.mocked(useScanLoop).mock.calls.at(-1)?.[1]).toBe(false));
+      act(() => onCodes([{ text: '5901234123457', format: 'ean_13' }]));
+      expect(scan).toHaveBeenCalledTimes(1);
+    } finally {
+      camera.restore();
+    }
+  });
+
+  it('on plain HTTP with HTTPS available: one big button "Open camera scanner" goes to the https address, with the first-time help; no camera, no photo', async () => {
+    insecureAddress();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ status: 'ok', https: { port: 8443 } }), { status: 200, headers: { 'Content-Type': 'application/json' } }))));
+    try {
+      renderWithProviders(<ScannerPage />);
+      const button = await screen.findByTestId('open-camera-scanner');
+      expect(button.tagName).toBe('A');
+      expect(button.getAttribute('href')).toBe(`https://${window.location.hostname}:8443/scanner`);
+      expect(button.textContent).toBe('Open camera scanner');
+      expect(screen.getByTestId('scanner-help-link').getAttribute('href')).toBe('/help/https');
+      expect(screen.queryByTestId('scanner-video')).toBeNull();
+      expect(document.querySelector('input[type="file"]')).toBeNull();
+      expect(screen.queryByRole('button', { name: /photo/i })).toBeNull();
+      expect(screen.getByTestId('scan-input')).toBeTruthy(); // the scanner gun still works here
+      expect(screen.queryByText('Enable live scanning (1-minute setup)')).toBeNull(); // the old flag card is not needed any more
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the fallback button speaks Hebrew: "פתח סורק מצלמה"', async () => {
+    await i18n.changeLanguage('he');
+    insecureAddress();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ status: 'ok', https: { port: 8443 } }), { status: 200, headers: { 'Content-Type': 'application/json' } }))));
+    try {
+      renderWithProviders(<ScannerPage />);
+      expect((await screen.findByTestId('open-camera-scanner')).textContent).toBe('פתח סורק מצלמה');
+    } finally {
+      vi.unstubAllGlobals();
+      await i18n.changeLanguage('en');
+    }
+  });
+
+  it('on plain HTTP without HTTPS on the server there is no such button (typing and the scanner gun are the way in)', async () => {
+    insecureAddress();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ status: 'ok' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))));
+    try {
+      renderWithProviders(<ScannerPage />);
+      await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+      expect(screen.queryByTestId('open-camera-scanner')).toBeNull();
+      expect(screen.getByTestId('scan-input')).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

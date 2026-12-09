@@ -98,8 +98,8 @@ function SessionDetail({ session }: { session: CountSessionDto }) {
           </Button>
         ) : null}
         {isAdmin ? (
-          <Link to={`/excel?session=${session.id}`} className={linkButton}>
-            {t('detail.excel')}
+          <Link to={`/excel?tab=notebook&session=${session.id}`} className={linkButton}>
+            {t('detail.notebook')}
           </Link>
         ) : null}
         {isActive ? (

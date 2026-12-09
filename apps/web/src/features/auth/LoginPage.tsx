@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useErrorMessage } from '../../api/useErrorMessage';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
@@ -115,6 +115,9 @@ export default function LoginPage() {
             {submitting ? t('submitting') : t('submit')}
           </Button>
         </form>
+        <Link to="/help/https" className="mt-5 flex min-h-12 items-center justify-center rounded-xl px-3 text-center text-base font-semibold text-indigo-700 hover:underline dark:text-indigo-300" data-testid="login-help-link">
+          {t('helpLink')}
+        </Link>
       </main>
     </div>
   );

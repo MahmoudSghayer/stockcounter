@@ -44,15 +44,14 @@ function renderProducts(route = '/products') {
   return renderScreen(<ProductsPage />, { route, path: '/products/*' });
 }
 
-/** The active session plus a products endpoint that filters like the real one (name contains, barcode prefix, kind). */
+/** The active session plus a products endpoint that filters like the real one (name contains, barcode prefix). */
 function listServer(): FakeServer {
   const server = serverFor('ADMIN');
   server.on('GET', '/api/count-sessions/active', { session: makeSession() });
   server.on('GET', '/api/products', ({ query }) => {
     const q = query.get('q')?.toLowerCase();
-    const kind = query.get('kind');
     const items = [beer, milk, cola].filter(
-      (p) => (!kind || p.kind === kind) && (!q || p.name.toLowerCase().includes(q) || p.barcodes.some((b) => b.barcode.startsWith(q))),
+      (p) => (!q || p.name.toLowerCase().includes(q) || p.barcodes.some((b) => b.barcode.startsWith(q))),
     );
     return page(items);
   });
@@ -97,20 +96,31 @@ describe('product list', () => {
     expect(await screen.findByText('No products found')).toBeTruthy();
   });
 
-  it('filters by kind and sorts on the server', async () => {
+  it('has no product-type filter or pack badges, and sorts on the server', async () => {
     const server = listServer();
     const user = userEvent.setup();
     renderProducts();
-    await user.click(await screen.findByRole('button', { name: 'Packs' }));
-    await waitFor(() => expect(server.last('GET', '/api/products')?.query.get('kind')).toBe('PACK'));
     expect(await screen.findByText('Cola 6-pack')).toBeTruthy();
-    expect(screen.queryByText('Milk 3%')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Packs' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Packs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Singles' })).toBeNull();
+    expect(screen.queryByText('Product type')).toBeNull();
+    expect(screen.queryByText(/Pack of/)).toBeNull();
+    expect(server.last('GET', '/api/products')?.query.get('kind')).toBeNull();
 
     await user.selectOptions(screen.getByLabelText('Sort by'), 'Quantity');
     await waitFor(() => expect(server.last('GET', '/api/products')?.query.get('sort')).toBe('quantity'));
     await user.click(screen.getByRole('button', { name: /Ascending/ }));
     await waitFor(() => expect(server.last('GET', '/api/products')?.query.get('order')).toBe('desc'));
+  });
+
+  it('shows the unit of measure of each product as stored (1/N or an older label)', async () => {
+    const server = listServer();
+    server.on('GET', '/api/products', () =>
+      page([makeProduct({ unitLabel: '1/24' }), makeProduct({ id: 'p2', name: 'Milk 3%', primaryBarcode: '7290000000099', unitLabel: 'קרטון' }), makeProduct({ id: 'p4', name: 'Salt', primaryBarcode: '7290000000200', unitLabel: null })]),
+    );
+    renderProducts();
+    expect(await screen.findByText('1/24')).toBeTruthy();
+    expect(screen.getByText('קרטון')).toBeTruthy();
   });
 
   it('offers to start a session when none is active', async () => {
@@ -152,19 +162,12 @@ function detailServer(product: ProductDto = beer): FakeServer {
 }
 
 describe('product detail', () => {
-  it('shows every barcode, the price and value, and the product history', async () => {
-    const withPack = makeProduct({
-      barcodes: [
-        { id: 'b1', barcode: '7290000000035', unitsPerScan: 1, label: null },
-        { id: 'b2', barcode: '7290000000042', unitsPerScan: 6, label: '6-pack' },
-      ],
-    });
-    const server = detailServer(withPack);
+  it('shows the barcode, the unit of measure, the price and value, and the product history', async () => {
+    const server = detailServer(makeProduct({ unitLabel: '1/6' }));
     renderProducts('/products/p1');
     expect(await screen.findByRole('heading', { name: 'Beer 330ml', level: 1 })).toBeTruthy();
-    expect(screen.getByText('7290000000042')).toBeTruthy();
-    expect(screen.getByText('×6 per scan')).toBeTruthy();
-    expect(screen.getByText('Product barcode')).toBeTruthy();
+    expect(screen.getByText('7290000000035')).toBeTruthy();
+    expect(screen.getByText('1/6')).toBeTruthy();
     expect(screen.getAllByText(formatILS(490, 'en')).length).toBeGreaterThan(0);
     expect(await screen.findByText('Product history')).toBeTruthy();
     await waitFor(() => expect(server.last('GET', '/api/audit')?.query.get('productId')).toBe('p1'));
@@ -215,21 +218,46 @@ describe('product detail', () => {
 
   it('sets the unit of measure from the editor: only the unit is sent, with the version the user edited', async () => {
     const server = detailServer();
-    server.on('PATCH', '/api/products/p1', () => ({ product: makeProduct({ version: 4, unitLabel: 'קרטון' }) }));
+    server.on('PATCH', '/api/products/p1', () => ({ product: makeProduct({ version: 4, unitLabel: '1/24' }) }));
     const user = userEvent.setup();
     renderProducts('/products/p1');
 
     await user.click(await screen.findByRole('button', { name: 'Edit name and price' }));
     const save = await screen.findByRole('button', { name: 'Save' });
     expect((save as HTMLButtonElement).disabled).toBe(true); // nothing changed yet
-    await user.click(screen.getByRole('button', { name: /^Carton/ }));
+    await user.click(screen.getByRole('button', { name: '1/24' }));
     await user.click(save);
 
     await waitFor(() => expect(server.to('PATCH', '/api/products/p1')).toHaveLength(1));
     const body = server.to('PATCH', '/api/products/p1')[0]?.body;
-    expect(body).toMatchObject({ unitLabel: 'קרטון', expectedVersion: 3 });
+    expect(body).toMatchObject({ unitLabel: '1/24', expectedVersion: 3 });
     expect(body).not.toHaveProperty('name');
     expect(body).not.toHaveProperty('unitPriceAgorot');
+  });
+
+  it('a product with an older unit label (קרטון) must get a new 1/N before the editor can save, and shows no old choice', async () => {
+    const server = detailServer();
+    server.on('GET', '/api/products/p1', { product: makeProduct({ unitLabel: 'קרטון' }) });
+    server.on('PATCH', '/api/products/p1', () => ({ product: makeProduct({ version: 4, unitLabel: '1/6' }) }));
+    const user = userEvent.setup();
+    renderProducts('/products/p1');
+
+    expect(await screen.findByText('קרטון')).toBeTruthy(); // readable as stored on the page
+    await user.click(await screen.findByRole('button', { name: 'Edit name and price' }));
+    const save = await screen.findByRole('button', { name: 'Save' });
+    expect(screen.getByText(/The stored unit is "קרטון"/)).toBeTruthy();
+    // no choice is selected, the old label is not offered, and even a price change cannot be saved yet
+    for (const unit of ['1/1', '1/6', '1/24']) expect(screen.getByRole('button', { name: new RegExp('^' + unit.replace('/', '\\/')) }).getAttribute('aria-pressed')).toBe('false');
+    await user.clear(screen.getByLabelText('Unit price (₪)'));
+    await user.type(screen.getByLabelText('Unit price (₪)'), '5');
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Pick a new unit of measure.')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: '1/6' }));
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    await user.click(save);
+    await waitFor(() => expect(server.to('PATCH', '/api/products/p1')).toHaveLength(1));
+    expect(server.to('PATCH', '/api/products/p1')[0]?.body).toMatchObject({ unitLabel: '1/6', unitPriceAgorot: 500, expectedVersion: 3 });
   });
 
   it('"keep the current values" closes the editor without a second request', async () => {
@@ -338,52 +366,22 @@ describe('product detail', () => {
     expect(screen.getByRole('link', { name: 'Open the session' }).getAttribute('href')).toBe('/sessions/s0');
   });
 
-  it('links a pack barcode with units per pack, then removes it after a confirmation', async () => {
+  it('has no pack-link management any more, but still lists nothing that was linked before as a type', async () => {
     const server = detailServer();
-    const linked = makeProduct({
-      version: 4,
-      barcodes: [
-        { id: 'b1', barcode: '7290000000035', unitsPerScan: 1, label: null },
-        { id: 'b2', barcode: '7290000000042', unitsPerScan: 6, label: 'Six' },
-      ],
+    server.on('GET', '/api/products/p1', {
+      product: makeProduct({
+        barcodes: [
+          { id: 'b1', barcode: '7290000000035', unitsPerScan: 1, label: null },
+          { id: 'b2', barcode: '7290000000042', unitsPerScan: 6, label: 'Six' },
+        ],
+      }),
     });
-    server.on('POST', '/api/products/p1/barcodes', () => ({ product: linked }));
-    server.on('DELETE', '/api/products/p1/barcodes/b2', () => ({ product: makeProduct({ version: 5 }) }));
-    const user = userEvent.setup();
     renderProducts('/products/p1');
-
-    await user.click(await screen.findByRole('button', { name: 'Link a pack' }));
-    await user.type(screen.getByLabelText('Pack barcode'), '7290000000042');
-    const units = screen.getByLabelText('Units per pack');
-    await user.clear(units);
-    await user.type(units, '6');
-    await user.type(screen.getByLabelText('Label (optional)'), 'Six');
-    await user.click(screen.getByRole('button', { name: 'Link the pack' }));
-
-    await waitFor(() => expect(server.to('POST', '/api/products/p1/barcodes')).toHaveLength(1));
-    expect(server.last('POST', '/api/products/p1/barcodes')?.body).toMatchObject({ barcode: '7290000000042', unitsPerScan: 6, label: 'Six' });
-    expect(await screen.findByText('×6 per scan')).toBeTruthy();
-
-    await user.click(screen.getByRole('button', { name: 'Remove the link of barcode 7290000000042' }));
-    const confirm = await screen.findByRole('dialog');
-    expect(within(confirm).getByText(/will stop adding units/)).toBeTruthy();
-    await user.click(within(confirm).getByRole('button', { name: 'Remove the link' }));
-    await waitFor(() => expect(server.to('DELETE', '/api/products/p1/barcodes/b2')).toHaveLength(1));
-    expect(typeof server.last('DELETE', '/api/products/p1/barcodes/b2')?.body?.clientOpId).toBe('string');
-    await waitFor(() => expect(screen.queryByText('×6 per scan')).toBeNull());
-  });
-
-  it('validates the pack link before sending it', async () => {
-    const server = detailServer();
-    const user = userEvent.setup();
-    renderProducts('/products/p1');
-    await user.click(await screen.findByRole('button', { name: 'Link a pack' }));
-    await user.type(screen.getByLabelText('Pack barcode'), '7290000000042');
-    const units = screen.getByLabelText('Units per pack');
-    await user.clear(units);
-    await user.type(units, '1');
-    await user.click(screen.getByRole('button', { name: 'Link the pack' }));
-    expect(await screen.findByText(/A whole number from 2 to 1000/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Beer 330ml', level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Link a pack' })).toBeNull();
+    expect(screen.queryByLabelText('Pack barcode')).toBeNull();
+    expect(screen.queryByText('×6 per scan')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Remove the link/ })).toBeNull();
     expect(server.to('POST', '/api/products/p1/barcodes')).toHaveLength(0);
   });
 
@@ -396,7 +394,7 @@ describe('product detail', () => {
 });
 
 describe('create a product by hand', () => {
-  it('creates a single product with the price in agorot and opens it', async () => {
+  it('creates a plain product (name, price in agorot, 1/N unit, no type) and opens it', async () => {
     const server = listServer();
     server.on('POST', '/api/products', () => ({ product: makeProduct({ id: 'pNew', name: 'Tahini' }) }));
     server.on('GET', '/api/products/pNew', { product: makeProduct({ id: 'pNew', name: 'Tahini' }) });
@@ -408,7 +406,8 @@ describe('create a product by hand', () => {
     expect((barcode as HTMLInputElement).value).toBe('7290000000123'); // prefilled from the link
     await user.type(screen.getByLabelText('Product name'), 'Tahini');
     await user.type(screen.getByLabelText('Price per unit (₪)'), '12.50');
-    await user.click(screen.getByRole('button', { name: /^Unit/ }));
+    expect(screen.queryByText('Product type')).toBeNull();
+    await user.click(screen.getByRole('button', { name: '1/6' }));
     await user.click(screen.getByRole('button', { name: 'Save product' }));
 
     await waitFor(() => expect(server.to('POST', '/api/products')).toHaveLength(1));
@@ -416,10 +415,12 @@ describe('create a product by hand', () => {
       barcode: '7290000000123',
       name: 'Tahini',
       unitPriceAgorot: 1250,
-      kind: 'UNIT',
+      unitLabel: '1/6',
       source: 'MANUAL',
       method: 'MANUAL',
     });
+    expect(server.last('POST', '/api/products')?.body).not.toHaveProperty('kind');
+    expect(server.last('POST', '/api/products')?.body).not.toHaveProperty('packSize');
     await waitFor(() => expect(location()).toBe('/products/pNew'));
     expect(await screen.findByRole('heading', { name: 'Tahini', level: 1 })).toBeTruthy();
   });
@@ -432,7 +433,7 @@ describe('create a product by hand', () => {
     await user.type(await screen.findByLabelText('Barcode'), '7290000000035');
     await user.type(screen.getByLabelText('Product name'), 'Beer again');
     await user.type(screen.getByLabelText('Price per unit (₪)'), '4.90');
-    await user.click(screen.getByRole('button', { name: /^Unit/ }));
+    await user.click(screen.getByRole('button', { name: /^1\/1/ }));
     await user.click(screen.getByRole('button', { name: 'Save product' }));
     expect(await screen.findByText('This barcode already exists in the session.')).toBeTruthy();
     expect(server.to('POST', '/api/products')).toHaveLength(1);

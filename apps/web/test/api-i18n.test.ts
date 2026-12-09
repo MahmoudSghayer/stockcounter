@@ -114,6 +114,7 @@ describe('i18n (Hebrew default, RTL, per-feature namespaces)', () => {
         'components',
         'dashboard',
         'excel',
+        'help',
         'products',
         'reference-data',
         'scanner',

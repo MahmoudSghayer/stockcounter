@@ -90,7 +90,7 @@
     "reopen": "Reopen",
     "archive": "Archive",
     "cloneNew": "New session based on this one",
-    "excel": "Excel export and import",
+    "notebook": "Printable count book",
     "openProducts": "Open the products",
     "otherActive": "It cannot be reopened because \"{{name}}\" is active. Complete that one first.",
     "openActive": "Open the active session",

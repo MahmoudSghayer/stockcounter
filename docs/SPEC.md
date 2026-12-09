@@ -2,7 +2,7 @@
 
 This is the owner's original requirements document, kept in compact form. Read `docs/ARCHITECTURE.md` alongside it. **Where the two differ, ARCHITECTURE.md wins:** it records decisions the owner made after writing this, including the multi-pack support, the history suggestions and the HTTPS approach.
 
-**Owner addition:** support products sold in multi-packs (e.g. beer 6-packs). Each product chooses one of two modes: a pack barcode linked to the single unit (each scan adds N units), or a standalone pack product. Details are in ARCHITECTURE.md → Packs.
+**Owner addition:** support products sold in multi-packs (e.g. beer 6-packs). (Later owner decision: the product-type choice was removed; every new product is a plain product with a unit of measure "1/N". Earlier pack links still resolve on scan.) Details are in ARCHITECTURE.md → Packs.
 
 ---
 

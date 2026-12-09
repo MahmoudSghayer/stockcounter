@@ -25,6 +25,7 @@ import { canUseLiveCamera, isAndroidChrome } from './platform';
 import { ScanGate } from './scanGate';
 import { UnknownProductSheet } from './UnknownProductSheet';
 import { useCamera } from './useCamera';
+import { httpsUrl, useHttpsPort } from './useHttpsInfo';
 import { useScanLoop } from './useScanLoop';
 
 interface FoundState {
@@ -56,6 +57,8 @@ export default function ScannerPage() {
 
   const live = canUseLiveCamera({ isSecureContext: window.isSecureContext, hasGetUserMedia: typeof navigator.mediaDevices?.getUserMedia === 'function' });
   const camera = useCamera(videoRef, Boolean(session) && live);
+  // Plain http: where is the secure address? (the server says so on /api/health; null = no HTTPS configured)
+  const httpsPort = useHttpsPort(!live);
   const [working, setWorking] = useState(false);
   const [found, setFound] = useState<FoundState | null>(null);
   const [unknown, setUnknown] = useState<{ scan: ScanUnknownResponse; method: ScanMethod } | null>(null);
@@ -220,6 +223,24 @@ export default function ScannerPage() {
         </p>
       ) : null}
 
+      {/* Plain http, with HTTPS available: the way to the live camera is ONE big button (the browser warning comes once per phone). */}
+      {!live && httpsPort !== null ? (
+        <section data-testid="https-card" className="space-y-3 rounded-3xl bg-white p-5 text-center shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700">
+          <a
+            href={httpsUrl(httpsPort)}
+            data-testid="open-camera-scanner"
+            className="flex min-h-24 w-full select-none items-center justify-center gap-3 rounded-3xl bg-indigo-600 px-4 text-3xl font-extrabold text-white shadow-lg transition-colors hover:bg-indigo-700 active:bg-indigo-800"
+          >
+            <Icon name="camera" className="size-9" />
+            <span>{t('https.open')}</span>
+          </a>
+          <p className="text-sm text-slate-700 dark:text-slate-200">{t('https.hint')}</p>
+          <Link to="/help/https" className="inline-flex min-h-12 items-center text-base font-semibold text-indigo-700 hover:underline dark:text-indigo-300" data-testid="scanner-help-link">
+            {t('https.help')}
+          </Link>
+        </section>
+      ) : null}
+
       {/* controls: big targets in the thumb zone below the preview (plain http has no preview: typing is the way in) */}
       {live ? (
         <div className="flex gap-3">
@@ -241,7 +262,14 @@ export default function ScannerPage() {
       {/* The scanner-gun field: always focused (also on plain http, where there is no live camera), a Bluetooth/USB scanner types into it. */}
       <ScanField onScan={onFieldScan} holdFocus={sheetOpen} focusSignal={message} />
 
-      {!live && isAndroidChrome() ? <AndroidFlagCard /> : null}
+      {/* Android Chrome without an https address: the old 1-minute switch is still the way to a live camera. */}
+      {!live && httpsPort === null && isAndroidChrome() ? <AndroidFlagCard /> : null}
+
+      {live ? (
+        <Link to="/help/https" className="flex min-h-12 items-center justify-center rounded-xl px-3 text-center text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-300" data-testid="scanner-help-link">
+          {t('https.helpLink')}
+        </Link>
+      ) : null}
 
       {/* Opens by itself the moment a scan resolves to a product (or a new product was just created): the huge +1, a custom number,
           and "More options" (set / correct). Nothing is added without a tap. */}

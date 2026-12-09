@@ -68,41 +68,16 @@
   },
   "productForm": {
     "title": "New product",
-    "modes": {
-      "label": "Product type",
-      "single": "Single product",
-      "standalonePack": "Standalone pack",
-      "packOfExisting": "Pack of an existing product"
-    },
-    "hints": {
-      "single": "One unit, counted and priced on its own.",
-      "standalonePack": "A whole pack counted and priced as one product (e.g. a 6-pack).",
-      "packOfExisting": "A pack barcode that adds several units to a product that already exists."
-    },
     "barcode": "Barcode",
     "name": "Product name",
     "price": "Price per unit (₪)",
-    "priceStandalone": "Price per pack (₪)",
-    "packSize": "Units in the pack",
-    "searchExisting": "Find the existing product",
-    "searchPlaceholder": "Name or barcode…",
-    "searching": "Searching…",
-    "noResults": "No products found.",
-    "selected": "Selected: {{name}}",
-    "unitsPerScan": "Units in the pack",
-    "label": "Label (optional)",
-    "labelPlaceholder": "e.g. 6-pack",
     "submit": "Save product",
-    "submitLink": "Link the pack",
     "submitting": "Saving…",
     "cancel": "Cancel",
     "errors": {
       "barcode": "Enter a barcode.",
       "name": "Enter a product name.",
       "price": "Invalid price. For example 35.90",
-      "packSize": "A pack must hold at least 2 units.",
-      "product": "Choose an existing product.",
-      "unitsPerScan": "Units in the pack must be between 2 and 1000.",
       "unit": "Choose a unit of measure."
     }
   },
@@ -117,15 +92,11 @@
   },
   "unitPicker": {
     "legend": "Unit of measure",
-    "hint": "What is this product counted in? Pick one. It is printed in the \"Unit\" column of the count notebook.",
-    "preset": {
-      "unit": "Unit",
-      "pack": "Pack",
-      "carton": "Carton"
-    },
-    "suggested": "Suggested",
-    "other": "Other",
-    "otherLabel": "Other unit",
-    "otherPlaceholder": "e.g. kg, bag"
+    "hint": "Pick the unit. It is printed in the \"Unit\" column of the count notebook. It is a label only: the quantity is what you count.",
+    "suggested": "Default",
+    "custom": "1/__",
+    "customLabel": "The number after 1/ (whole number, 1 to 999)",
+    "customPlaceholder": "e.g. 4",
+    "customError": "Enter a whole number from 1 to 999 (digits only)."
   }
 }

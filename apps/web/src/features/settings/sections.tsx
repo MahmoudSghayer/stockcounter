@@ -17,10 +17,11 @@ function timeZoneNames(): string[] {
 
 export function GeneralSection({ settings }: { settings: SettingsResponse }) {
   const { t } = useTranslation('settings');
-  const form = useSectionForm(settings, ['inventory.allowNegative', 'app.timezone']);
+  const form = useSectionForm(settings, ['inventory.allowNegative', 'app.timezone', 'network.redirectToHttps']);
   return (
     <Card title={t('general.heading')}>
       <Toggle label={t('general.allowNegative.label')} hint={t('general.allowNegative.hint')} checked={form.flag('inventory.allowNegative')} onChange={(v) => form.setFlag('inventory.allowNegative', v)} />
+      <Toggle label={t('general.redirectHttps.label')} hint={t('general.redirectHttps.hint')} checked={form.flag('network.redirectToHttps')} onChange={(v) => form.setFlag('network.redirectToHttps', v)} />
       <TextSetting label={t('general.timezone.label')} hint={t('general.timezone.hint')} list="settings-timezones" dir="ltr" value={form.text('app.timezone')} onChange={(v) => form.setText('app.timezone', v)} />
       <datalist id="settings-timezones">
         {timeZoneNames().map((zone) => (

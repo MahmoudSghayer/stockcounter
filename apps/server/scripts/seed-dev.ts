@@ -90,7 +90,7 @@ async function main(): Promise<void> {
     ];
     for (const p of products) {
       const created = await productsService.createProduct(ctx, actor, {
-        ...op(), barcode: p.barcode, name: p.name, unitPriceAgorot: p.price, kind: 'UNIT', source: 'MANUAL', method: 'MANUAL',
+        ...op(), barcode: p.barcode, name: p.name, unitPriceAgorot: p.price, unitLabel: '1/1', source: 'MANUAL', method: 'MANUAL',
       });
       await productsService.applyQuantityOperation(ctx, actor, created.body.product.id, {
         ...op(), op: 'ADD', amount: p.qty, method: 'MANUAL',
@@ -99,7 +99,7 @@ async function main(): Promise<void> {
 
     // A single beer with a linked 6-pack barcode: scanning the pack adds 6 units.
     const beer = await productsService.createProduct(ctx, actor, {
-      ...op(), barcode: '7290000000035', name: 'Beer 330ml בירה', unitPriceAgorot: 490, kind: 'UNIT', source: 'MANUAL', method: 'MANUAL',
+      ...op(), barcode: '7290000000035', name: 'Beer 330ml בירה', unitPriceAgorot: 490, unitLabel: '1/1', source: 'MANUAL', method: 'MANUAL',
     });
     await productsService.addPackLink(ctx, actor, beer.body.product.id, {
       ...op(), barcode: '7290000000042', unitsPerScan: 6, label: '6-pack',
@@ -108,9 +108,9 @@ async function main(): Promise<void> {
       ...op(), op: 'ADD', packs: 3, singles: 2, barcodeUsed: '7290000000042', method: 'CAMERA',
     });
 
-    // A standalone pack product, counted and priced per pack.
+    // A 6-pack sold and counted as one product: a plain product whose unit of measure label is 1/6.
     const pack = await productsService.createProduct(ctx, actor, {
-      ...op(), barcode: '7290000000059', name: 'Cola 6-pack קולה', unitPriceAgorot: 2700, kind: 'PACK', packSize: 6, source: 'MANUAL', method: 'MANUAL',
+      ...op(), barcode: '7290000000059', name: 'Cola 6-pack קולה', unitPriceAgorot: 2700, unitLabel: '1/6', source: 'MANUAL', method: 'MANUAL',
     });
     await productsService.applyQuantityOperation(ctx, actor, pack.body.product.id, {
       ...op(), op: 'ADD', amount: 4, method: 'MANUAL',

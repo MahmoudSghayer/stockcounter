@@ -12,7 +12,7 @@ import { EmptyBlock, ErrorBlock, LoadingBlock } from './kit/states';
 import { useClientOp } from './kit/useClientOp';
 import { useIsAdmin } from './kit/useIsAdmin';
 
-/** `/products/new`: create a product by hand (single, standalone pack, or a pack barcode of an existing product). */
+/** `/products/new`: create a plain product by hand (barcode, name, unit price, unit of measure). */
 export default function ProductCreatePage() {
   const { t } = useTranslation('products');
   const navigate = useNavigate();
@@ -32,34 +32,19 @@ export default function ProductCreatePage() {
     setFormError(null);
     const clientOpId = op.idFor(JSON.stringify(value));
     try {
-      let productId: string;
-      if (value.mode === 'packOfExisting') {
-        const result = await productsApi.addPackLink(value.productId, {
-          clientOpId,
-          barcode: value.barcode,
-          unitsPerScan: value.unitsPerScan,
-          ...(value.label ? { label: value.label } : {}),
-        });
-        applyProduct(result.product);
-        productId = result.product.id;
-      } else {
-        const result = await productsApi.create({
-          clientOpId,
-          barcode: value.barcode,
-          name: value.name,
-          unitPriceAgorot: value.unitPriceAgorot,
-          kind: value.mode === 'standalonePack' ? 'PACK' : 'UNIT',
-          unitLabel: value.unitLabel,
-          ...(value.mode === 'standalonePack' ? { packSize: value.packSize } : {}),
-          source: 'MANUAL',
-          method: 'MANUAL',
-        });
-        applyProduct(result.product);
-        productId = result.product.id;
-      }
+      const result = await productsApi.create({
+        clientOpId,
+        barcode: value.barcode,
+        name: value.name,
+        unitPriceAgorot: value.unitPriceAgorot,
+        unitLabel: value.unitLabel,
+        source: 'MANUAL',
+        method: 'MANUAL',
+      });
+      applyProduct(result.product);
       op.settle();
       refreshInventory();
-      void navigate(`/products/${productId}`);
+      void navigate(`/products/${result.product.id}`);
     } catch (err) {
       // A network failure keeps the same key: tapping again retries the SAME request and can never create two products.
       if (!isApiError(err, 'NETWORK')) op.settle();

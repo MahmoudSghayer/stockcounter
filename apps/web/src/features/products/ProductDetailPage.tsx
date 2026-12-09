@@ -8,7 +8,6 @@ import { productsApi, useProduct } from '../../api/products';
 import { useActiveSession } from '../../api/sessions';
 import { useErrorMessage } from '../../api/useErrorMessage';
 import { QuantityActionSheet } from '../../components/QuantityActionSheet';
-import { useUnitText } from '../../components/UnitPicker';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { useSession } from '../sessions/api';
@@ -18,13 +17,12 @@ import { useApplyProduct } from './api';
 import { useStableCallback } from './kit/useStableCallback';
 import { useFormatters } from './kit/format';
 import { Badge, EmptyBlock, ErrorBlock, LoadingBlock, Notice } from './kit/states';
-import { PackLinksPanel } from './PackLinksPanel';
 import { ProductEditSheet } from './ProductEditSheet';
 import { ProductHistory } from './ProductHistory';
 
 const FLASH_MS = 5000;
 
-/** `/products/:id`: one product, its barcodes and packs, manual counting, name and price edits, and its audit history. */
+/** `/products/:id`: one product, manual counting, name, price and unit edits, and its audit history. */
 export default function ProductDetailPage() {
   const { t } = useTranslation('products');
   const { id } = useParams();
@@ -58,7 +56,6 @@ function BackLink({ to, label }: { to: string; label: string }) {
 function ProductDetail({ product }: { product: ProductDto }) {
   const { t } = useTranslation('products');
   const fmt = useFormatters();
-  const unitText = useUnitText();
   const errorMessage = useErrorMessage();
   const applyProduct = useApplyProduct();
   const { data: activeSession } = useActiveSession();
@@ -109,8 +106,11 @@ function ProductDetail({ product }: { product: ProductDto }) {
         <h1 className="text-2xl font-bold">{product.name}</h1>
         <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
           <span className="ltr-isolate text-base tabular">{product.primaryBarcode}</span>
-          {product.kind === 'PACK' ? <Badge tone="indigo">{t('list.packOf', { count: product.packSize ?? 0 })}</Badge> : null}
-          {product.unitLabel ? <Badge tone="indigo">{unitText(product.unitLabel)}</Badge> : null}
+          {product.unitLabel ? (
+            <Badge tone="indigo">
+              <bdi className="ltr-isolate">{product.unitLabel}</bdi>
+            </Badge>
+          ) : null}
           <Badge tone="neutral">{t(`detail.sources.${product.source}`)}</Badge>
         </div>
       </header>
@@ -192,8 +192,6 @@ function ProductDetail({ product }: { product: ProductDto }) {
           </div>
         ) : null}
       </div>
-
-      <PackLinksPanel product={product} writable={writable} />
 
       <ProductHistory productId={product.id} version={product.version} />
 

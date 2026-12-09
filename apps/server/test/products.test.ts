@@ -59,17 +59,22 @@ describe('Products API', () => {
         qtyAfter: 0,
         priceAfterAgorot: 3590,
       });
-      expect(JSON.parse(events[0]!.newValue ?? '{}')).toMatchObject({ name: 'Olive Oil 1L', unitPriceAgorot: 3590, kind: 'UNIT' });
+      expect(JSON.parse(events[0]!.newValue ?? '{}')).toMatchObject({ name: 'Olive Oil 1L', unitPriceAgorot: 3590 });
 
       expect(t.events.map((e) => e.type)).toEqual(['product:created', 'activity:new']);
     });
 
-    it('creates a standalone PACK product priced per pack', async () => {
-      const res = await post({ barcode: '7290001000028', name: 'Cola 6-pack', unitPriceAgorot: 2700, kind: 'PACK', packSize: 6 });
-      expect(res.status).toBe(201);
-      expect(res.body.product).toMatchObject({ kind: 'PACK', packSize: 6, unitPriceAgorot: 2700 });
-      expect((await post({ barcode: '7290001000035', kind: 'PACK' })).status).toBe(400);
-      expect((await post({ barcode: '7290001000042', kind: 'UNIT', packSize: 6 })).status).toBe(400);
+    it('every new product is a plain UNIT product: kind and packSize are no longer accepted (400, nothing written)', async () => {
+      const plain = await post({ barcode: '7290001000028', name: 'Cola 6-pack', unitPriceAgorot: 2700, unitLabel: '1/6' });
+      expect(plain.status).toBe(201);
+      expect(plain.body.product).toMatchObject({ kind: 'UNIT', packSize: null, unitPriceAgorot: 2700, unitLabel: '1/6' });
+
+      for (const [i, extra] of [{ kind: 'PACK' }, { kind: 'UNIT' }, { packSize: 6 }, { kind: 'PACK', packSize: 6 }].entries()) {
+        const res = await post({ barcode: `72900010350${i}`, ...extra });
+        expect(res.status, JSON.stringify(extra)).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      }
+      expect(await t.prisma.product.count({ where: { countSessionId: sessionId } })).toBe(1);
     });
 
     it('rejects a duplicate barcode with 409 and writes nothing', async () => {
@@ -188,8 +193,10 @@ describe('Products API', () => {
       const byHebrew = await admin.agent.get(`/api/products?q=${encodeURIComponent('זית')}`);
       expect(byHebrew.body.total).toBe(1);
 
-      const packs = await admin.agent.get('/api/products?kind=PACK');
-      expect(packs.body.items.map((p: { name: string }) => p.name)).toEqual(['Cola 6-pack']);
+      // The kind filter is gone: an old client's ?kind= is ignored and lists everything.
+      const ignored = await admin.agent.get('/api/products?kind=PACK');
+      expect(ignored.status).toBe(200);
+      expect(ignored.body.total).toBe(5);
 
       const byQty = await admin.agent.get('/api/products?sort=quantity&order=desc');
       expect(byQty.body.items.map((p: { quantity: number }) => p.quantity)).toEqual([24, 15, 3, 2, 1]);

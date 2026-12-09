@@ -11,6 +11,7 @@ import { defaultWebDist } from './config/env.js';
 import type { AppContext } from './context.js';
 import { Errors } from './errors.js';
 import { apiNotFoundHandler, createErrorHandler } from './http/error-handler.js';
+import { httpsRedirect } from './http/https-redirect.js';
 import { createAiRouter } from './modules/ai/router.js';
 import { createAnalyticsRouter } from './modules/analytics/router.js';
 import { createAuditMineRouter, createAuditRouter } from './modules/audit/router.js';
@@ -88,6 +89,8 @@ export function createApp(ctx: AppContext): Express {
     next();
   });
   app.use(corsAllowList(config.corsOrigins));
+  // Phones on the plain-HTTP address get their PAGES from the HTTPS address (live camera). /api and /socket.io stay on HTTP.
+  app.use(httpsRedirect(ctx));
   app.use(express.json({ limit: '1mb' }));
 
   // While a restore is running (owned by the backup module) every API write is refused.
@@ -101,7 +104,8 @@ export function createApp(ctx: AppContext): Express {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    // `https` (only when configured): the port of the secure address, so the scanner page on plain HTTP can offer the way there.
+    res.json({ status: 'ok', ...(config.tls ? { https: { port: config.httpsPort } } : {}) });
   });
 
   const authenticate = requireAuth(ctx);

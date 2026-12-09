@@ -5,6 +5,7 @@ import enCommon from './en/common.json';
 import enComponents from './en/components.json';
 import enDashboard from './en/dashboard.json';
 import enExcel from './en/excel.json';
+import enHelp from './en/help.json';
 import enProducts from './en/products.json';
 import enReferenceData from './en/reference-data.json';
 import enScanner from './en/scanner.json';
@@ -18,6 +19,7 @@ import heCommon from './he/common.json';
 import heComponents from './he/components.json';
 import heDashboard from './he/dashboard.json';
 import heExcel from './he/excel.json';
+import heHelp from './he/help.json';
 import heProducts from './he/products.json';
 import heReferenceData from './he/reference-data.json';
 import heScanner from './he/scanner.json';
@@ -45,6 +47,7 @@ export const resources = {
     'reference-data': heReferenceData,
     users: heUsers,
     settings: heSettings,
+    help: heHelp,
   },
   en: {
     common: enCommon,
@@ -60,6 +63,7 @@ export const resources = {
     'reference-data': enReferenceData,
     users: enUsers,
     settings: enSettings,
+    help: enHelp,
   },
 } as const;
 

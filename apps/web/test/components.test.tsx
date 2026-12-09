@@ -27,7 +27,7 @@ function makeProduct(overrides: Partial<ProductDto> = {}): ProductDto {
     valueAgorot: 12 * 490,
     kind: 'UNIT',
     packSize: null,
-    unitLabel: 'יחידה',
+    unitLabel: '1/1',
     version: 3,
     source: 'MANUAL',
     createdAt: '2026-12-06T10:00:00.000Z',
@@ -294,17 +294,44 @@ describe('QuantityActionSheet', () => {
   });
 });
 
-describe('ProductForm', () => {
-  it('submits a single product with the price converted to agorot', async () => {
+describe('ProductForm (a plain product: name, unit price, unit of measure)', () => {
+  const fill = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByLabelText('Product name'), 'Olive Oil 1L');
+    await user.type(screen.getByLabelText('Price per unit (₪)'), '35.90');
+  };
+
+  it('has no product type: no selector, no pack size, no existing-product search', () => {
+    render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={() => undefined} />);
+    expect(screen.queryByText('Product type')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByLabelText('Standalone pack')).toBeNull();
+    expect(screen.queryByLabelText('Pack of an existing product')).toBeNull();
+    expect(screen.queryByLabelText('Units in the pack')).toBeNull();
+    expect(screen.queryByLabelText('Find the existing product')).toBeNull();
+    expect(screen.queryByLabelText('Price per pack (₪)')).toBeNull();
+    expect(screen.getByLabelText('Barcode')).toBeTruthy();
+    expect(screen.getByLabelText('Product name')).toBeTruthy();
+    expect(screen.getByLabelText('Price per unit (₪)')).toBeTruthy();
+  });
+
+  it('offers exactly 1/1, 1/6, 1/24 and a custom 1/__ (the old יחידה / מארז / קרטון / אחר buttons are gone)', () => {
+    render(<ProductForm onSubmit={() => undefined} />);
+    const picker = within(screen.getByTestId('unit-picker'));
+    expect(picker.getAllByRole('button').map((b) => b.textContent?.replace(/Default$/, ''))).toEqual(['1/1', '1/6', '1/24', '1/__']);
+    for (const old of [/^Unit/, /^Pack/, /^Carton/, /^Other/, /יחידה/, /מארז/, /קרטון/, /אחר/]) {
+      expect(picker.queryByRole('button', { name: old })).toBeNull();
+    }
+  });
+
+  it('submits a plain product with the price converted to agorot and no type or pack fields', async () => {
     const onSubmit = vi.fn();
     const user = userEvent.setup();
     render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={onSubmit} />);
-    await user.type(screen.getByLabelText('Product name'), 'Olive Oil 1L');
-    await user.type(screen.getByLabelText('Price per unit (₪)'), '35.90');
-    await user.click(screen.getByRole('button', { name: /^Carton/ }));
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: '1/6' }));
     await user.click(screen.getByRole('button', { name: 'Save product' }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit).toHaveBeenCalledWith({ mode: 'single', barcode: '7290001', name: 'Olive Oil 1L', unitPriceAgorot: 3590, unitLabel: 'קרטון' });
+    expect(onSubmit).toHaveBeenCalledWith({ barcode: '7290001', name: 'Olive Oil 1L', unitPriceAgorot: 3590, unitLabel: '1/6' });
   });
 
   it('validates the fields before submitting', async () => {
@@ -319,85 +346,109 @@ describe('ProductForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('will not save without a confirmed unit: the default is only suggested, the worker must tap one', async () => {
+  it('1/1 is highlighted as the default, but the worker must still confirm it', async () => {
     const onSubmit = vi.fn();
     const user = userEvent.setup();
     render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={onSubmit} />);
     await user.type(screen.getByLabelText('Product name'), 'Rice');
     await user.type(screen.getByLabelText('Price per unit (₪)'), '9');
-    // a single product suggests "Unit": outlined, NOT chosen
-    const suggested = screen.getByRole('button', { name: /^Unit/ });
-    expect(suggested.getAttribute('aria-pressed')).toBe('false');
-    expect(suggested.textContent).toContain('Suggested');
+    const def = screen.getByRole('button', { name: /^1\/1/ });
+    expect(def.getAttribute('aria-pressed')).toBe('false'); // outlined and labelled, NOT chosen
+    expect(def.textContent).toContain('Default');
+    expect(screen.getByRole('button', { name: '1/6' }).textContent).not.toContain('Default');
     await user.click(screen.getByRole('button', { name: 'Save product' }));
     expect(screen.getByText('Choose a unit of measure.')).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();
-    await user.click(suggested);
-    expect(screen.getByRole('button', { name: /^Unit/ }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(def);
+    expect(screen.getByRole('button', { name: /^1\/1/ }).getAttribute('aria-pressed')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'Save product' }));
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ unitLabel: 'יחידה' })));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ unitLabel: '1/1' })));
   });
 
-  it('a pack suggests "Pack", and "Other" takes free text such as kg', async () => {
+  it('1/24 is a quick button too', async () => {
     const onSubmit = vi.fn();
     const user = userEvent.setup();
-    render(<ProductForm initial={{ barcode: '7290002' }} onSubmit={onSubmit} />);
-    await user.click(screen.getByLabelText('Standalone pack'));
-    expect(screen.getByRole('button', { name: /^Pack/ }).textContent).toContain('Suggested');
-    expect(screen.getByRole('button', { name: /^Unit/ }).textContent).not.toContain('Suggested');
-    await user.type(screen.getByLabelText('Product name'), 'Flour');
-    await user.type(screen.getByLabelText('Price per pack (₪)'), '5');
-    await user.click(screen.getByRole('button', { name: 'Other' }));
-    await user.type(screen.getByLabelText('Other unit'), 'kg');
+    render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={onSubmit} />);
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: '1/24' }));
     await user.click(screen.getByRole('button', { name: 'Save product' }));
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ mode: 'standalonePack', unitLabel: 'kg' })));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ unitLabel: '1/24' })));
   });
 
-  it('standalone pack asks for the pack size and prices per pack', async () => {
-    const onSubmit = vi.fn();
-    const user = userEvent.setup();
-    render(<ProductForm initial={{ barcode: '7290002' }} onSubmit={onSubmit} />);
-    await user.click(screen.getByLabelText('Standalone pack'));
-    await user.type(screen.getByLabelText('Product name'), 'Cola 6-pack');
-    await user.type(screen.getByLabelText('Price per pack (₪)'), '27');
-    expect(screen.getByLabelText<HTMLInputElement>('Units in the pack').value).toBe('6');
-    await user.click(screen.getByRole('button', { name: /^Pack/ }));
-    await user.click(screen.getByRole('button', { name: 'Save product' }));
-    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit).toHaveBeenCalledWith({ mode: 'standalonePack', barcode: '7290002', name: 'Cola 6-pack', unitPriceAgorot: 2700, packSize: 6, unitLabel: 'מארז' });
-  });
+  describe('the custom "1/__" button (digits only, 1 to 999)', () => {
+    const open = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(screen.getByRole('button', { name: '1/__' }));
+      return screen.getByLabelText<HTMLInputElement>('The number after 1/ (whole number, 1 to 999)');
+    };
 
-  it('pack of an existing product: search, pick, enter units per pack', async () => {
-    const onSubmit = vi.fn();
-    const searchProducts = vi.fn(() => Promise.resolve([makeProduct({ id: 'p9', name: 'Beer 330ml' })]));
-    const user = userEvent.setup();
-    render(<ProductForm initial={{ barcode: PACK }} onSubmit={onSubmit} searchProducts={searchProducts} />);
-    await user.click(screen.getByLabelText('Pack of an existing product'));
-    expect(screen.queryByLabelText('Product name')).toBeNull();
-    await user.type(screen.getByLabelText('Find the existing product'), 'beer');
-    await user.click(await screen.findByRole('button', { name: /Beer 330ml/ }, { timeout: 2000 }));
-    expect(screen.getByText('Selected: Beer 330ml')).toBeTruthy();
-    await user.type(screen.getByLabelText('Label (optional)'), '6-pack');
-    await user.click(screen.getByRole('button', { name: 'Link the pack' }));
-    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit).toHaveBeenCalledWith({ mode: 'packOfExisting', barcode: PACK, productId: 'p9', unitsPerScan: 6, label: '6-pack' });
-    expect(searchProducts).toHaveBeenCalledWith('beer');
-  });
+    it('4 becomes "1/4" and 8 becomes "1/8", from a numeric keypad', async () => {
+      for (const [digits, label] of [['4', '1/4'], ['8', '1/8'], ['999', '1/999'], ['1', '1/1']] as const) {
+        const onSubmit = vi.fn();
+        const user = userEvent.setup();
+        const { unmount } = render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={onSubmit} />);
+        await fill(user);
+        const input = await open(user);
+        expect(input.getAttribute('inputmode')).toBe('numeric');
+        await user.type(input, digits);
+        await user.click(screen.getByRole('button', { name: 'Save product' }));
+        await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ unitLabel: label })));
+        unmount();
+      }
+    });
 
-  it('requires an existing product and at least 2 units per pack', async () => {
-    const onSubmit = vi.fn();
-    const user = userEvent.setup();
-    render(<ProductForm initial={{ barcode: PACK, mode: 'packOfExisting' }} onSubmit={onSubmit} searchProducts={() => Promise.resolve([])} />);
-    await user.clear(screen.getByLabelText('Units in the pack'));
-    await user.type(screen.getByLabelText('Units in the pack'), '1');
-    await user.click(screen.getByRole('button', { name: 'Link the pack' }));
-    expect(screen.getByText('Choose an existing product.')).toBeTruthy();
-    expect(screen.getByText('Units in the pack must be between 2 and 1000.')).toBeTruthy();
-    await user.clear(screen.getByLabelText('Units in the pack'));
-    await user.type(screen.getByLabelText('Units in the pack'), '1001');
-    await user.click(screen.getByRole('button', { name: 'Link the pack' }));
-    expect(screen.getByText('Units in the pack must be between 2 and 1000.')).toBeTruthy();
-    expect(onSubmit).not.toHaveBeenCalled();
+    it('letters and symbols are rejected as they are typed', async () => {
+      const onSubmit = vi.fn();
+      const user = userEvent.setup();
+      render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={onSubmit} />);
+      await fill(user);
+      const input = await open(user);
+      await user.type(input, 'abc');
+      expect(input.value).toBe('');
+      await user.type(input, '-+.,/ ק"ג');
+      expect(input.value).toBe('');
+      await user.type(input, '1a2b');
+      expect(input.value).toBe('12');
+      await user.click(screen.getByRole('button', { name: 'Save product' }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ unitLabel: '1/12' })));
+    });
+
+    it('letters only leave nothing chosen, so the form cannot be saved', async () => {
+      const onSubmit = vi.fn();
+      const user = userEvent.setup();
+      render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={onSubmit} />);
+      await fill(user);
+      await user.type(await open(user), 'xyz');
+      await user.click(screen.getByRole('button', { name: 'Save product' }));
+      expect(screen.getByText('Choose a unit of measure.')).toBeTruthy();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it.each([['0'], ['00'], ['000'], ['1000'], ['07']])('"%s" is rejected: an error shows and the form cannot be saved', async (digits) => {
+      const onSubmit = vi.fn();
+      const user = userEvent.setup();
+      render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={onSubmit} />);
+      await fill(user);
+      await user.type(await open(user), digits);
+      expect(screen.getByText('Enter a whole number from 1 to 999 (digits only).')).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: 'Save product' }));
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('an error goes away once the number is valid, and a quick button replaces the custom value', async () => {
+      const onSubmit = vi.fn();
+      const user = userEvent.setup();
+      render(<ProductForm initial={{ barcode: '7290001' }} onSubmit={onSubmit} />);
+      await fill(user);
+      const input = await open(user);
+      await user.type(input, '0');
+      expect(screen.getByText('Enter a whole number from 1 to 999 (digits only).')).toBeTruthy();
+      await user.clear(input);
+      await user.type(input, '5');
+      expect(screen.queryByText('Enter a whole number from 1 to 999 (digits only).')).toBeNull();
+      await user.click(screen.getByRole('button', { name: '1/6' }));
+      await user.click(screen.getByRole('button', { name: 'Save product' }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ unitLabel: '1/6' })));
+    });
   });
 
   it('shows the server error and disables the buttons while submitting', () => {

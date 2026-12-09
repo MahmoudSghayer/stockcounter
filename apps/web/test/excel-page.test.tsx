@@ -167,105 +167,90 @@ describe('Excel import page', () => {
     expect(await screen.findByText('Required columns are missing: Unit Price, Quantity.')).toBeTruthy();
   });
 
-  it('downloads the template in the chosen language', async () => {
-    const calls = stubServer('ADMIN', [
-      withActiveSession,
-      (call) =>
-        call.path === '/api/excel/import/template'
-          ? new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'Content-Disposition': 'attachment; filename=stockcounter-import-template-he.xlsx' } })
-          : undefined,
-    ]);
-    URL.createObjectURL = vi.fn(() => 'blob:template');
-    URL.revokeObjectURL = vi.fn();
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    await openImport();
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Hebrew template' }));
-    await waitFor(() => expect(click).toHaveBeenCalled());
-    expect(calls.find((c) => c.path === '/api/excel/import/template')?.query.get('lang')).toBe('he');
-  });
 });
 
-describe('Excel export tab', () => {
-  it('preselects the active session, exports in the chosen language and reports the file name', async () => {
-    const calls = stubServer('ADMIN', [
-      withActiveSession,
-      (call) =>
-        call.path === '/api/count-sessions'
-          ? json(200, {
-              items: [
-                { ...session, id: 's0', name: 'November count', status: 'COMPLETED', createdAt: '2026-11-01T08:00:00.000Z' },
-                session,
-              ],
-              total: 2,
-              page: 1,
-              pageSize: 100,
-            })
-          : undefined,
-      (call) =>
-        call.path === '/api/excel/export'
-          ? new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'Content-Disposition': 'attachment; filename=stockcounter-December-count-20261207.xlsx' } })
-          : undefined,
-    ]);
-    URL.createObjectURL = vi.fn(() => 'blob:export');
-    URL.revokeObjectURL = vi.fn();
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    await openImport();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'Export' }));
-    const select = await screen.findByLabelText<HTMLSelectElement>('Session');
-    await waitFor(() => expect(select.value).toBe('s1'));
-    expect(screen.getByText(/Inventory: barcode, name, price/)).toBeTruthy();
-    expect(screen.getByText(/User Analytics:/)).toBeTruthy(); // an administrator sees the analytics sheet
+const twoSessions: Handler = (call) =>
+  call.path === '/api/count-sessions'
+    ? json(200, { items: [{ ...session, id: 's0', name: 'November count', status: 'COMPLETED', createdAt: '2026-11-01T08:00:00.000Z' }, session], total: 2, page: 1, pageSize: 100 })
+    : undefined;
+const notebookFile: Handler = (call) =>
+  call.path === '/api/excel/export/template'
+    ? new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent('ספירת מלאי 2026 - December count - 2026-12-09.xlsx')}` },
+      })
+    : undefined;
 
-    await user.selectOptions(select, 's0');
-    await user.click(screen.getByRole('radio', { name: 'Hebrew (right-to-left sheets)' }));
-    await user.click(screen.getByRole('button', { name: 'Download Excel file' }));
-    expect(await screen.findByText('Downloaded: stockcounter-December-count-20261207.xlsx')).toBeTruthy();
-    const call = calls.find((c) => c.path === '/api/excel/export');
-    expect(call?.query.get('countSessionId')).toBe('s0');
-    expect(call?.query.get('lang')).toBe('he');
-  });
-
-  it('offers the printable count notebook (template) for the chosen session and reports the file', async () => {
-    const calls = stubServer('ADMIN', [
-      withActiveSession,
-      (call) => (call.path === '/api/count-sessions' ? json(200, { items: [session], total: 1, page: 1, pageSize: 100 }) : undefined),
-      (call) =>
-        call.path === '/api/excel/export/template'
-          ? new Response(new Uint8Array([1, 2, 3]), {
-              status: 200,
-              headers: { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent('ספירת מלאי 2026 - December count - 2026-12-09.xlsx')}` },
-            })
-          : undefined,
-    ]);
+describe('Excel count book tab (the only export)', () => {
+  it('has one big button for the printable count book, for the active session, and no other export', async () => {
+    const calls = stubServer('ADMIN', [withActiveSession, twoSessions, notebookFile]);
     URL.createObjectURL = vi.fn(() => 'blob:notebook');
     URL.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     await openImport();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'Export' }));
+    expect(screen.queryByRole('tab', { name: 'Export' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /template/i })).toBeNull(); // the import template download is gone too
+    await user.click(screen.getByRole('tab', { name: 'Count book' }));
     const section = await screen.findByTestId('notebook-export');
-    expect(within(section).getByRole('heading', { name: 'Printable count notebook (template)' })).toBeTruthy();
-    await user.click(within(section).getByRole('button', { name: 'Download the printable notebook' }));
+    expect(within(section).getByRole('heading', { name: 'Printable count book' })).toBeTruthy();
+    const select = within(section).getByLabelText<HTMLSelectElement>('Session');
+    await waitFor(() => expect(select.value).toBe('s1'));
+    expect(within(section).getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Download Excel file' })).toBeNull();
+    await user.click(within(section).getByRole('button', { name: 'Download printable count book' }));
     expect(await screen.findByText('Notebook downloaded: ספירת מלאי 2026 - December count - 2026-12-09.xlsx')).toBeTruthy();
-    const call = calls.find((c) => c.path === '/api/excel/export/template');
-    expect(call?.query.get('countSessionId')).toBe('s1');
-    expect(calls.some((c) => c.path === '/api/excel/export')).toBe(false); // the four-sheet export is a separate button
+    expect(calls.find((c) => c.path === '/api/excel/export/template')?.query.get('countSessionId')).toBe('s1');
+    expect(calls.some((c) => c.path === '/api/excel/export' || c.path === '/api/excel/import/template')).toBe(false);
+  });
+
+  it('downloads the session the user picks', async () => {
+    const calls = stubServer('ADMIN', [withActiveSession, twoSessions, notebookFile]);
+    URL.createObjectURL = vi.fn(() => 'blob:notebook');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    await openImport();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Count book' }));
+    await user.selectOptions(await screen.findByLabelText('Session'), 's0');
+    await user.click(screen.getByRole('button', { name: 'Download printable count book' }));
+    await screen.findByText(/Notebook downloaded/);
+    expect(calls.find((c) => c.path === '/api/excel/export/template')?.query.get('countSessionId')).toBe('s0');
+  });
+
+  it('opens the count book on the session from a /excel?session=<id> link, not the import form', async () => {
+    stubServer('ADMIN', [withActiveSession, twoSessions]);
+    renderAt('/excel?session=s0');
+    const select = await screen.findByLabelText<HTMLSelectElement>('Session', undefined, { timeout: 5000 });
+    await waitFor(() => expect(select.value).toBe('s0'));
+    expect(screen.getByRole('tab', { name: 'Count book' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Choose an Excel file' })).toBeNull();
+  });
+
+  it('opens the count book from /excel?tab=notebook&session=<id> and downloads that session', async () => {
+    const calls = stubServer('ADMIN', [withActiveSession, twoSessions, notebookFile]);
+    URL.createObjectURL = vi.fn(() => 'blob:book');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderAt('/excel?tab=notebook&session=s0');
+    const section = await screen.findByTestId('notebook-export', undefined, { timeout: 5000 });
+    await waitFor(() => expect(within(section).getByLabelText<HTMLSelectElement>('Session').value).toBe('s0'));
+    await userEvent.setup().click(within(section).getByRole('button', { name: 'Download printable count book' }));
+    await screen.findByText(/Notebook downloaded/);
+    expect(calls.find((c) => c.path === '/api/excel/export/template')?.query.get('countSessionId')).toBe('s0');
   });
 
   it('shows an error when the download fails', async () => {
     stubServer('ADMIN', [
       withActiveSession,
       (call) => (call.path === '/api/count-sessions' ? json(200, { items: [session], total: 1, page: 1, pageSize: 100 }) : undefined),
-      (call) => (call.path === '/api/excel/export' ? json(503, { error: { code: 'MAINTENANCE', message: 'maintenance' } }) : undefined),
+      (call) => (call.path === '/api/excel/export/template' ? json(503, { error: { code: 'MAINTENANCE', message: 'maintenance' } }) : undefined),
     ]);
     await openImport();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('tab', { name: 'Export' }));
+    await user.click(screen.getByRole('tab', { name: 'Count book' }));
     await screen.findByLabelText('Session');
-    expect(screen.getByText(/User Analytics:/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Download Excel file' }));
+    await user.click(screen.getByRole('button', { name: 'Download printable count book' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
   });
 });
@@ -277,7 +262,7 @@ describe('Excel page for a worker (role COUNTER)', () => {
     const forbidden = i18n.t('forbidden.title', { ns: 'common', lng: 'en' });
     expect(await screen.findByRole('heading', { name: forbidden }, { timeout: 5000 })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Excel Import/Export' })).toBeNull();
-    expect(screen.queryByRole('tab', { name: 'Export' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Count book' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Choose an Excel file' })).toBeNull();
     expect(calls.some((c) => c.path.startsWith('/api/excel'))).toBe(false);
   });

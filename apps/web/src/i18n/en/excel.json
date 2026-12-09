@@ -1,10 +1,10 @@
 {
   "title": "Excel Import/Export",
-  "description": "Load products from an Excel file and export the count data.",
+  "description": "Load products from an Excel file and print the count book (your own template).",
   "tabs": {
     "label": "Import and export",
     "import": "Import",
-    "export": "Export"
+    "notebook": "Count book"
   },
   "import": {
     "heading": "Import products from Excel",
@@ -15,9 +15,6 @@
     "fileHint": "Up to {{rows}} rows and {{mb}} MB. Column headers can be in Hebrew or English.",
     "requiredColumns": "Required columns: Barcode, Product Name, Unit Price, Quantity.",
     "optionalColumns": "Optional: Pack Barcode and Units per Pack (for example a 6-pack): scanning the pack barcode adds that many units.",
-    "templateHeading": "No file yet? Download a template with instructions",
-    "templateHe": "Hebrew template",
-    "templateEn": "English template",
     "uploading": "Reading and checking the file…",
     "cancel": "Cancel the import",
     "preview": {
@@ -143,33 +140,18 @@
     }
   },
   "export": {
-    "heading": "Export to Excel",
-    "intro": "One file with four sheets. You can export any session, active or historical.",
     "session": "Session",
     "sessionOption": "{{name}} · {{status}} · {{date}}",
     "noSessions": "There are no sessions to export yet.",
-    "language": "Language of the sheets",
-    "langHe": "Hebrew (right-to-left sheets)",
-    "langEn": "English",
-    "sheetsHeading": "What is in the file",
-    "sheets": {
-      "inventory": "Inventory: barcode, name, price, quantity, value, who changed it last and when",
-      "activity": "Activity Log: every event of the session in order",
-      "summary": "Summary: products, units, value, scans, users and the session details",
-      "users": "User Analytics: scans, products handled, units added and removed, corrections and more (administrators)"
-    },
     "status": {
       "ACTIVE": "Active",
       "COMPLETED": "Completed",
       "ARCHIVED": "Archived"
     },
-    "download": "Download Excel file",
-    "preparing": "Preparing the file…",
-    "done": "Downloaded: {{name}}",
     "notebook": {
-      "heading": "Printable count notebook (template)",
+      "heading": "Printable count book",
       "intro": "The count is written into your own template (ספירת מלאי 2026) without changing anything in it: 35 rows per sheet, one more sheet for every 35 rows. Price without VAT and Notes stay empty.",
-      "download": "Download the printable notebook",
+      "download": "Download printable count book",
       "preparing": "Preparing the notebook…",
       "done": "Notebook downloaded: {{name}}"
     }

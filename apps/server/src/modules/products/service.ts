@@ -76,7 +76,6 @@ export async function listProducts(db: Db, query: ProductListQuery): Promise<Pro
 
   const where: Prisma.ProductWhereInput = {
     countSessionId: sessionId,
-    ...(query.kind ? { kind: query.kind } : {}),
     ...(query.q
       ? { OR: [{ name: { contains: query.q } }, { barcodes: { some: { barcode: { startsWith: query.q } } } }] }
       : {}),
@@ -156,7 +155,7 @@ function replay<T extends object>(outcome: IdempotentResult<T>): { status: numbe
 
 // --- create ---------------------------------------------------------------
 
-/** Create a product (kind UNIT or PACK) with its own ProductBarcode (unitsPerScan 1). Quantity starts at 0. */
+/** Create a plain product with its own ProductBarcode (unitsPerScan 1). Quantity starts at 0. */
 export async function createProduct(ctx: AppContext, actor: Actor, input: CreateProductInput) {
   const outcome = await runIdempotent<ProductResponse>(
     ctx.prisma,
@@ -179,8 +178,8 @@ export async function createProduct(ctx: AppContext, actor: Actor, input: Create
             name: input.name,
             unitPriceAgorot: input.unitPriceAgorot,
             quantity: 0,
-            kind: input.kind,
-            packSize: input.kind === 'PACK' ? (input.packSize ?? null) : null,
+            kind: 'UNIT', // product types are gone: the column stays (default UNIT) for old rows and the pack contract
+            packSize: null,
             unitLabel: input.unitLabel ?? null,
             version: 0,
             source: input.source,
@@ -217,8 +216,6 @@ export async function createProduct(ctx: AppContext, actor: Actor, input: Create
           newValue: {
             name: created.name,
             unitPriceAgorot: created.unitPriceAgorot,
-            kind: created.kind,
-            packSize: created.packSize,
             unitLabel: created.unitLabel,
             source: created.source,
           },

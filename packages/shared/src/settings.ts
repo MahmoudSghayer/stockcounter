@@ -10,6 +10,9 @@ import { DEFAULT_TIMEZONE } from './common.js';
 export const SETTING_DEFINITIONS = {
   'inventory.allowNegative': { schema: z.boolean(), default: false },
   'app.timezone': { schema: z.string().min(1).max(64), default: DEFAULT_TIMEZONE },
+  // Phones that open the plain-HTTP address are sent to the HTTPS address (live in-page camera scanner needs a secure page).
+  // The owner's switch if the redirect ever causes trouble. Only has an effect when HTTPS is configured.
+  'network.redirectToHttps': { schema: z.boolean(), default: true },
 
   'backup.enabled': { schema: z.boolean(), default: true },
   'backup.intervalHours': { schema: z.number().min(0.25).max(168), default: 2 },

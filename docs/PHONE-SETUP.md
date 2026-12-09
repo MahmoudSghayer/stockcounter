@@ -1,20 +1,35 @@
 # Opening StockCounter on a phone
 
-**No certificate, no installation, no settings.** Phones open the app on a plain `http://` address and scan barcodes by
-taking a photo with the phone's own camera. That works on every iPhone and Android phone.
+**The camera scanner works inside the page, on every iPhone and Android phone: no photo, no AI, no certificate to install, no domain.**
+The only price is ONE browser warning, once per phone.
 
-## The 30-second version
+## The 30-second version (camera scanner)
 
-1. Phone on the **same Wi-Fi** as this PC (not mobile data, not a guest network that isolates devices).
-2. Open **`http://192.168.1.210`** in Safari or Chrome (this PC's Wi-Fi address today; if the server says `:8000`, use
-   `http://192.168.1.210:8000`: see "Which address" below).
-3. Log in.
-4. **Scanner**: scan with a **Bluetooth barcode scanner** (next section: it works on every phone, also over plain `http://`), or,
-   on Android Chrome after the 1-minute setup below, with the live camera inside the page. The product opens, or the "new product"
-   form if nobody has counted it yet. Typing the barcode (**Type manually**) always works too. The app never opens the phone's own
-   camera app: it is a barcode scanner, not a photo taker, and it has no AI.
+1. Phone on the **same Wi-Fi** (or this PC's hotspot) as the PC. Not mobile data, not a guest network that isolates devices.
+2. Open **`http://<the PC's address>`** (the server prints it: `PHONES open: http://...`, for example `http://172.20.10.3`). The phone is sent on
+   by itself to the secure address `https://<same address>:8443`.
+3. The browser shows a **warning page**. This is expected: it only says the certificate was made by this PC and not by a public company.
+   Tap through it **once** (the app has a drawn guide for it: **`http://<address>/help/https`**, also linked from the login page and the scanner page):
+   - **iPhone (Safari):** "This Connection Is Not Private" → **Show Details** → **visit this website** → **Visit Website** (confirm with the phone's code or Face ID if asked).
+   - **Android (Chrome):** "Your connection is not private" → **Advanced** → **Proceed to ... (unsafe)**.
+4. Log in. On the **Scanner** page the camera opens by itself (tap **Allow** when the browser asks): point it at a barcode. The quantity panel opens after every
+   read with the huge **+1**.
+5. Next time on that phone there is no warning, and the camera simply opens.
+
+If the redirect ever causes trouble: **Settings → General → "Send phones to the secure (https) address"** off. Then the plain `http://` address works as before
+(the scanner page there shows a big **"פתח סורק מצלמה" / "Open camera scanner"** button that goes to the https address, and the Bluetooth scanner and typing work).
+
+**How it works (for the person who looks after the PC):**
+- Only PAGES are redirected (`http://<ip>/...` → `https://<ip>:8443/...`). `/api/*` (health, the API), `/socket.io`, static files, the help page `/help/https`,
+  and the PC's own `localhost` stay on plain HTTP. There is **no HSTS**, so nothing is ever locked in.
+- **The certificate follows the IP.** At every start and every 5 minutes the server compares the PC's current addresses with the ones the server certificate names. A new one
+  (another Wi-Fi, an iPhone hotspot, a new lease) makes it re-issue the certificate from the existing local CA (the CA is never touched) and load it into the running server
+  without a restart; the log says `[certs] ... re-issued ... without a restart`. A phone that already passed the warning for that CA is not asked again.
+- Login works the same on both addresses (the session cookie is `Secure` on https). Live updates use Socket.IO with long-polling when the phone refuses the secure
+  websocket, so they keep working on an untrusted certificate.
 
 ## Which address
+
 
 When the server starts it prints the line to use:
 

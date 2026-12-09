@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { agorotToIlsString, defaultUnitLabel, parseIlsToAgorot, productNameSchema } from '@stockcounter/shared';
+import { agorotToIlsString, isUnitLabel, parseIlsToAgorot, productNameSchema } from '@stockcounter/shared';
 import type { ProductDto, VersionConflictDetails } from '@stockcounter/shared';
 import { isApiError } from '../../api/client';
 import { productsApi } from '../../api/products';
@@ -45,7 +45,9 @@ function EditBody({ product, onClose, onSaved }: ProductEditSheetProps) {
   const [expectedVersion, setExpectedVersion] = useState(product.version);
   const [name, setName] = useState(product.name);
   const [priceText, setPriceText] = useState(agorotToIlsString(product.unitPriceAgorot));
-  const [unitLabel, setUnitLabel] = useState<string | null>(product.unitLabel);
+  // An older label (יחידה / מארז / קרטון / free text) is not offered as a choice: the editor must pick a new 1/N.
+  const legacyUnit = product.unitLabel !== null && !isUnitLabel(product.unitLabel);
+  const [unitLabel, setUnitLabel] = useState<string | null>(isUnitLabel(product.unitLabel) ? product.unitLabel : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<VersionConflictDetails | null>(null);
@@ -55,10 +57,10 @@ function EditBody({ product, onClose, onSaved }: ProductEditSheetProps) {
   const price = parseIlsToAgorot(priceText);
   const nameChanged = trimmedName !== original.name;
   const priceChanged = price !== null && price !== original.unitPriceAgorot;
-  const trimmedUnit = unitLabel?.trim() ?? '';
-  // The unit can be set or changed, never cleared: an empty "Other" box keeps what the product has.
-  const unitChanged = trimmedUnit !== '' && trimmedUnit !== (original.unitLabel ?? '');
-  const canSave = nameValid && price !== null && (nameChanged || priceChanged || unitChanged) && !busy;
+  // The unit can be set or changed, never cleared. A product with an older label must get a new 1/N before anything is saved.
+  const unitChanged = unitLabel !== null && unitLabel !== original.unitLabel;
+  const unitMissing = legacyUnit && unitLabel === null;
+  const canSave = nameValid && price !== null && !unitMissing && (nameChanged || priceChanged || unitChanged) && !busy;
 
   const save = async (version: number): Promise<void> => {
     if (!nameValid || price === null) return;
@@ -66,7 +68,7 @@ function EditBody({ product, onClose, onSaved }: ProductEditSheetProps) {
       expectedVersion: version,
       ...(nameChanged ? { name: trimmedName } : {}),
       ...(priceChanged ? { unitPriceAgorot: price } : {}),
-      ...(unitChanged ? { unitLabel: trimmedUnit } : {}),
+      ...(unitChanged && unitLabel !== null ? { unitLabel } : {}),
     };
     setBusy(true);
     setError(null);
@@ -173,7 +175,12 @@ function EditBody({ product, onClose, onSaved }: ProductEditSheetProps) {
         disabled={busy}
         autoComplete="off"
       />
-      <UnitPicker value={unitLabel} onChange={setUnitLabel} suggested={defaultUnitLabel(product.kind)} disabled={busy} />
+      {legacyUnit ? (
+        <Notice tone="warning" role="status">
+          {t('edit.legacyUnit', { unit: product.unitLabel })}
+        </Notice>
+      ) : null}
+      <UnitPicker value={unitLabel} onChange={setUnitLabel} error={unitMissing ? t('edit.errors.unit') : undefined} disabled={busy} />
       {error ? (
         <Notice tone="danger" role="alert">
           {error}
