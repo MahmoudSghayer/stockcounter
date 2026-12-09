@@ -8,6 +8,7 @@ import type {
   ProductListResponse,
   ProductLookupResponse,
   ProductResponse,
+  ProductSnapshotResponse,
   QuantityOperationInput,
   QuantityOperationResponse,
   RemovePackLinkInput,
@@ -27,6 +28,7 @@ import type { AfterCommit } from '../../db/transaction.js';
 import type { Db, Prisma, Tx } from '../../db/types.js';
 import { Errors } from '../../errors.js';
 import { auditService } from '../audit/service.js';
+import { countedAtMeta } from '../audit/counted-at.js';
 import { requireActiveSession } from '../count-sessions/service.js';
 import { toProductDto } from './mappers.js';
 import type { ProductWithBarcodes } from './mappers.js';
@@ -108,6 +110,17 @@ export async function listProducts(db: Db, query: ProductListQuery): Promise<Pro
     take: query.pageSize,
   });
   return { items: rows.map(toProductDto), total, page: query.page, pageSize: query.pageSize };
+}
+
+/**
+ * Every product of the ACTIVE session in one answer: the phone keeps it as its offline copy (barcodes resolve from it while
+ * there is no connection). One read transaction, so the session id and the products belong together.
+ */
+export async function snapshotActive(db: Db, now: Date): Promise<ProductSnapshotResponse> {
+  const sessionId = await readableSessionId(db);
+  if (!sessionId) return { countSessionId: null, products: [], generatedAt: now.toISOString() };
+  const rows = await db.product.findMany({ where: { countSessionId: sessionId }, include: productInclude, orderBy: [{ id: 'asc' }] });
+  return { countSessionId: sessionId, products: rows.map(toProductDto), generatedAt: now.toISOString() };
 }
 
 function emitUpdated(ctx: AppContext, after: AfterCommit, product: ProductDto): void {
@@ -600,6 +613,7 @@ export async function applyQuantityOperation(
             op: input.op,
             ...('packs' in input && input.packs !== undefined ? { packs: input.packs } : {}),
             ...('singles' in input && input.singles !== undefined ? { singles: input.singles } : {}),
+            ...countedAtMeta(ctx.now(), 'countedAt' in input ? input.countedAt : undefined),
           },
         },
         { after, realtime: ctx.realtime },
@@ -616,6 +630,7 @@ export const productsService = {
   getProduct,
   findByBarcode,
   listProducts,
+  snapshotActive,
   createProduct,
   updateProduct,
   addPackLink,

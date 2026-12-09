@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type {
   ProductListResponse,
   ProductResponse,
+  ProductSnapshotResponse,
   QuantityOperationResponse,
   createProductSchema,
   quantityOperationSchema,
@@ -33,8 +34,10 @@ export const productsApi = {
   get: (id: string) => api.get<ProductResponse>(`/products/${id}`),
   create: (body: CreateProductRequest) => api.post<ProductResponse>('/products', body),
   update: (productId: string, body: UpdateProductRequest) => api.patch<ProductResponse>(`/products/${productId}`, body),
-  applyQuantity: (productId: string, body: QuantityRequest) =>
-    api.post<QuantityOperationResponse>(`/products/${productId}/quantity`, body),
+  applyQuantity: (productId: string, body: QuantityRequest, timeoutMs?: number) =>
+    api.post<QuantityOperationResponse>(`/products/${productId}/quantity`, body, timeoutMs),
+  /** Every product of the ACTIVE session: the phone's offline copy (see `src/offline`). */
+  snapshot: (timeoutMs?: number) => api.get<ProductSnapshotResponse>('/products/snapshot', undefined, undefined, timeoutMs),
 };
 
 export function useProductSearch(params: ProductSearchParams, enabled = true) {

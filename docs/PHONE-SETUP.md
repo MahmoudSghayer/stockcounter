@@ -112,6 +112,7 @@ nothing forces a browser to HTTPS for this address; HTTPS stays available for an
 | Login works but the page shows "reconnecting" | A proxy or the browser blocks WebSockets; the app falls back to long-polling by itself, no action needed. If it persists, check that the phone is on the PC's network. |
 | Scanner says "No live camera on this address" | Expected on `http://` (only Android Chrome can enable it, steps above). Use a Bluetooth scanner or **Type manually**. |
 | "The camera is not allowed" (live mode) | Chrome → lock icon → Permissions → Camera. Safari → aA → Website Settings → Camera. |
+| The badge at the top says **Offline** / **Waiting to send** | The phone lost the connection. Keep the scanner page open and keep scanning: counts are saved on the phone and sent by themselves when the connection is back (open the badge to see them). A page that is closed or reloaded while offline cannot reopen. See [OFFLINE.md](OFFLINE.md). |
 | Slow "AI is warming up" on the unknown-product photo | The local AI model is loading into the PC's graphics memory after a start; it takes up to a few minutes once, then answers in about 2 seconds. Typing the name always works. |
 
 ### Windows firewall (only if the phone cannot connect)

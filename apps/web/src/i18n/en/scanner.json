@@ -139,5 +139,62 @@
     "hint": "Scanning with the camera needs the secure (https) address. Your phone shows a warning the first time: tap through it once.",
     "help": "First time? Show me what to tap",
     "helpLink": "Camera does not open? What to tap the first time"
+  },
+  "offline": {
+    "banner": "No connection. Keep scanning: your counts are saved on this phone and sent by themselves when the connection is back.",
+    "addedFlash": "+{{delta}} · {{name}} · total {{count}} (waiting to send)",
+    "noCopy": "This phone has no copy of the products yet, so a barcode cannot be recognised without a connection. Connect once and try again.",
+    "unknown": {
+      "title": "Unknown barcode (no connection)",
+      "body": "This product is not in the list on this phone. You can save the scan with a count. It goes to the \"To identify\" list, and when the connection is back you add a name and price and the count is added.",
+      "count": "Counted",
+      "save": "Save to identify",
+      "already": "Already waiting to be identified: {{count}}",
+      "saved": "Saved to identify: {{count}} × {{barcode}}"
+    },
+    "badge": {
+      "online": "Online",
+      "offline": "Offline",
+      "waiting": "Waiting to send: {{count}}",
+      "syncing": "Sending… {{count}}",
+      "errors": "Needs attention: {{count}}",
+      "open": "Open the sending status"
+    },
+    "panel": {
+      "title": "Sending status",
+      "online": "Connected to the server.",
+      "offline": "No connection to the server. Scans are saved on this phone and will be sent by themselves.",
+      "lastSync": "Last sent: {{time}}",
+      "notPersistent": "This browser does not keep data permanently: do not close this page until everything is sent.",
+      "cache": "Products copied to this phone: {{count}}",
+      "noCache": "There is no copy of the products on this phone yet.",
+      "sendNow": "Send now",
+      "waitingTitle": "Waiting to send",
+      "nothing": "Nothing to send.",
+      "countedAt": "Counted at {{time}}",
+      "identifyTitle": "To identify",
+      "identifyHint": "Barcodes that were unknown while there was no connection. Add a name and price, and the counted quantity is added.",
+      "identifyItem": "{{barcode}} · counted {{count}}",
+      "identify": "Identify",
+      "identifyNeedsConnection": "Identifying needs a connection to the server.",
+      "identifyFailed": "Could not open the identify step. Try again.",
+      "errorsTitle": "Needs attention",
+      "errorsHint": "The server did not accept these items. They are saved on this phone and not lost: try again, or show them to an admin.",
+      "retry": "Try again",
+      "retryAll": "Try all again",
+      "discard": "Delete",
+      "discardConfirm": "Delete this count? It will not be sent and cannot be restored.",
+      "discardYes": "Yes, delete",
+      "discardNo": "Cancel",
+      "adminOnly": "Only an admin can delete a refused item.",
+      "close": "Close",
+      "errors": {
+        "SESSION_NOT_ACTIVE": "There is no active count any more, so the item was not accepted.",
+        "FORBIDDEN": "Not allowed: your permissions changed.",
+        "NOT_FOUND": "The product no longer exists.",
+        "NEGATIVE_QUANTITY": "The removal would take the quantity below zero.",
+        "other": "The server refused this item."
+      }
+    }
   }
 }

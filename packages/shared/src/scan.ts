@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { clientOpIdSchema } from './common.js';
-import { barcodeSchema } from './products.js';
+import { barcodeSchema, countedAtSchema } from './products.js';
 import type { ProductDto, ProductKind } from './products.js';
 import type { ReferenceHit } from './reference.js';
 
@@ -30,6 +30,8 @@ export const scanRequestSchema = z.object({
   method: z.enum(SCAN_METHODS).default('CAMERA'),
   /** Symbology reported by the decoder (informational: kept in the audit row's meta). */
   format: z.enum(SCAN_FORMATS).optional(),
+  /** When the phone read the code (a scan that waited offline keeps its real time: stored in the event's `meta.countedAt`). */
+  countedAt: countedAtSchema.optional(),
 });
 export type ScanRequest = z.input<typeof scanRequestSchema>;
 

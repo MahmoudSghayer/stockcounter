@@ -10,15 +10,19 @@ import { qk } from '../../api/queryKeys';
 import { useActiveSession } from '../../api/sessions';
 import { useErrorMessage } from '../../api/useErrorMessage';
 import { QuantityActionSheet } from '../../components/QuantityActionSheet';
+import type { QueuedQuantityResult } from '../../components/QuantityActionSheet';
+import type { QuantityRequest } from '../../api/products';
 import { Spinner } from '../../components/Spinner';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { cn } from '../../components/ui/cn';
+import { useOfflineEngine, useOfflineState } from '../../offline/OfflineProvider';
 import { scanApi } from './api';
 import { AndroidFlagCard } from './AndroidFlagCard';
 import { CameraErrorPanel } from './CameraErrorPanel';
 import type { DetectedCode } from './detector';
 import { beep, unlockAudio, vibrate } from './feedback';
+import { OfflineUnknownSheet } from './OfflineUnknownSheet';
 import { ScanField } from './ScanField';
 import type { ScanSource } from './ScanField';
 import { canUseLiveCamera, isAndroidChrome } from './platform';
@@ -32,6 +36,8 @@ interface FoundState {
   product: ProductDto;
   barcode: string;
   method: ScanMethod;
+  /** The scan was made offline (resolved from the phone's copy): it is logged on the server together with its count. */
+  offlineScan?: { clientOpId: string; barcode: string; method: ScanMethod; format?: ScanFormat; countedAt: string };
 }
 
 /**
@@ -49,6 +55,9 @@ export default function ScannerPage() {
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const { data: session, isPending: sessionPending } = useActiveSession();
+  const engine = useOfflineEngine();
+  const offlineState = useOfflineState();
+  const offline = offlineState !== null && !offlineState.online;
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const [gate] = useState(() => new ScanGate());
@@ -62,10 +71,12 @@ export default function ScannerPage() {
   const [working, setWorking] = useState(false);
   const [found, setFound] = useState<FoundState | null>(null);
   const [unknown, setUnknown] = useState<{ scan: ScanUnknownResponse; method: ScanMethod } | null>(null);
+  // An unknown barcode scanned with no connection: saved with a count for identifying later.
+  const [offlineUnknown, setOfflineUnknown] = useState<{ barcode: string; method: ScanMethod; format?: ScanFormat } | null>(null);
   const [flash, setFlash] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
-  const sheetOpen = found !== null || unknown !== null;
+  const sheetOpen = found !== null || unknown !== null || offlineUnknown !== null;
 
   // The success flash ("+1 · Beer · total 13") is short: it clears itself, and the scanner is simply ready for the next label.
   useEffect(() => {
@@ -74,17 +85,53 @@ export default function ScannerPage() {
     return () => window.clearTimeout(timer);
   }, [message]);
 
+  /** No connection: the barcode is looked up in the phone's own copy of the active session. Unknown ones are still counted. */
+  const resolveOffline = useCallback(
+    (barcode: string, method: ScanMethod, format?: ScanFormat): void => {
+      if (!engine) return;
+      const hit = engine.lookup(barcode);
+      if (hit) {
+        lastCode.current = barcode;
+        setFound({
+          product: hit.product,
+          barcode: hit.matchedBarcode,
+          method,
+          offlineScan: { clientOpId: newClientOpId(), barcode, method, ...(format ? { format } : {}), countedAt: new Date().toISOString() },
+        });
+      } else if (!engine.hasCache()) {
+        gate.forget(barcode);
+        beep('error');
+        setMessage({ tone: 'error', text: t('offline.noCopy') });
+      } else {
+        lastCode.current = barcode;
+        setOfflineUnknown({ barcode, method, ...(format ? { format } : {}) });
+      }
+    },
+    [engine, gate, t],
+  );
+
   const resolveScan = useCallback(
     async (barcode: string, method: ScanMethod, format?: ScanFormat): Promise<void> => {
       busy.current = true;
       setWorking(true);
       setMessage(null);
+      if (engine && !engine.getSnapshot().online) {
+        resolveOffline(barcode, method, format);
+        busy.current = false;
+        setWorking(false);
+        return;
+      }
       try {
         const result = await scanApi.scan({ clientOpId: newClientOpId(), barcode, method, ...(format ? { format } : {}) });
         lastCode.current = barcode;
         if (result.status === 'FOUND') setFound({ product: result.product, barcode: result.matchedBarcode, method });
         else setUnknown({ scan: result, method });
       } catch (err) {
+        if (engine && isApiError(err, 'NETWORK')) {
+          // The connection is gone (the request failed): carry on from the phone's copy instead of failing the scan.
+          resolveOffline(barcode, method, format);
+          return;
+        }
         gate.forget(barcode); // let the person try the same label again at once
         beep('error');
         if (isApiError(err, 'SESSION_NOT_ACTIVE')) {
@@ -98,7 +145,7 @@ export default function ScannerPage() {
         setWorking(false);
       }
     },
-    [errorMessage, gate, queryClient, t],
+    [engine, errorMessage, gate, queryClient, resolveOffline, t],
   );
 
   const readFeedback = useCallback((): void => {
@@ -132,6 +179,7 @@ export default function ScannerPage() {
     if (lastCode.current) gate.touch(lastCode.current);
     setFound(null);
     setUnknown(null);
+    setOfflineUnknown(null);
   };
 
   const onFieldScan = (barcode: string, source: ScanSource): void => {
@@ -223,6 +271,12 @@ export default function ScannerPage() {
         </p>
       ) : null}
 
+      {offline ? (
+        <p role="status" data-testid="scanner-offline-banner" className="rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
+          {t('offline.banner')}
+        </p>
+      ) : null}
+
       {/* Plain http, with HTTPS available: the way to the live camera is ONE big button (the browser warning comes once per phone). */}
       {!live && httpsPort !== null ? (
         <section data-testid="https-card" className="space-y-3 rounded-3xl bg-white p-5 text-center shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700">
@@ -283,7 +337,30 @@ export default function ScannerPage() {
         onApplied={(result) =>
           setMessage({ tone: 'ok', text: t('scan.addedFlash', { delta: result.qtyDelta, name: result.product.name, count: result.product.quantity }) })
         }
+        {...(engine && found
+          ? {
+              // Counts go through the offline engine: straight to the server when online (as before), kept on the phone otherwise.
+              queue: { offline, pendingDelta: offlineState?.pendingByProduct[found.product.id] ?? 0 },
+              submit: (_productId: string, body: QuantityRequest) =>
+                engine.submitQuantity(found.product, body, { barcode: found.barcode, ...(found.offlineScan ? { scan: found.offlineScan } : {}) }).then((r) => (r.queued ? r : r.response)),
+              onQueued: (result: QueuedQuantityResult) =>
+                setMessage({ tone: 'ok', text: t('offline.addedFlash', { delta: result.qtyDelta, name: result.product.name, count: result.product.quantity }) }),
+            }
+          : {})}
       />
+
+      {offlineUnknown && engine ? (
+        <OfflineUnknownSheet
+          barcode={offlineUnknown.barcode}
+          alreadyWaiting={(offlineState?.ops ?? []).reduce((sum, op) => (op.kind === 'IDENTIFY' && op.barcode === offlineUnknown.barcode ? sum + op.amount : sum), 0)}
+          onClose={closeSheets}
+          onSave={async (amount) => {
+            await engine.enqueueUnknown({ barcode: offlineUnknown.barcode, method: offlineUnknown.method, ...(offlineUnknown.format ? { format: offlineUnknown.format } : {}), amount });
+            setMessage({ tone: 'ok', text: t('offline.unknown.saved', { count: amount, barcode: offlineUnknown.barcode }) });
+            closeSheets();
+          }}
+        />
+      ) : null}
 
       {unknown ? (
         <UnknownProductSheet

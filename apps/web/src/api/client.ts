@@ -34,6 +34,24 @@ export function onUnauthorized(listener: () => void): () => void {
   };
 }
 
+const networkListeners = new Set<(reachable: boolean) => void>();
+
+/**
+ * Told after EVERY call whether the server could be reached: `true` for any HTTP answer (even an error), `false` when the
+ * request itself failed (no Wi-Fi, server down, timeout). The offline scanner builds its online/offline state on this,
+ * because `navigator.onLine` says only that the phone has a network, not that it can reach the server.
+ */
+export function onNetworkResult(listener: (reachable: boolean) => void): () => void {
+  networkListeners.add(listener);
+  return () => {
+    networkListeners.delete(listener);
+  };
+}
+
+function reportReachable(reachable: boolean): void {
+  for (const listener of [...networkListeners]) listener(reachable);
+}
+
 const NO_REDIRECT_PATHS = new Set(['/auth/login', '/auth/me', '/auth/logout']);
 
 export type QueryValue = string | number | boolean | null | undefined;
@@ -43,6 +61,8 @@ export interface RequestOptions {
   body?: unknown;
   query?: object;
   signal?: AbortSignal | undefined;
+  /** Give up after this long and throw `NETWORK` (a Wi-Fi that drops silently otherwise leaves a request hanging for minutes). */
+  timeoutMs?: number | undefined;
 }
 
 function buildUrl(path: string, query?: object): string {
@@ -71,6 +91,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
   if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
+  // A timeout aborts through its own controller; the caller's signal (a query being cancelled) still wins and is rethrown as is.
+  const timeout = options.timeoutMs !== undefined ? new AbortController() : null;
+  const timer = timeout && options.timeoutMs !== undefined ? setTimeout(() => timeout.abort(), options.timeoutMs) : undefined;
+  const signal =
+    timeout && options.signal ? AbortSignal.any([timeout.signal, options.signal]) : (timeout?.signal ?? options.signal);
+
   let response: Response;
   try {
     response = await fetch(buildUrl(path, options.query), {
@@ -78,14 +104,26 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       headers,
       credentials: 'same-origin',
       ...(options.body !== undefined ? { body: isForm ? (options.body as FormData) : JSON.stringify(options.body) } : {}),
-      ...(options.signal ? { signal: options.signal } : {}),
+      ...(signal ? { signal } : {}),
     });
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiError(0, 'NETWORK', 'Network error');
+    clearTimeout(timer);
+    const timedOut = timeout?.signal.aborted === true && options.signal?.aborted !== true;
+    if (error instanceof DOMException && error.name === 'AbortError' && !timedOut) throw error;
+    reportReachable(false);
+    throw new ApiError(0, 'NETWORK', timedOut ? 'Request timed out' : 'Network error');
   }
+  reportReachable(true);
 
-  const text = await response.text();
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    clearTimeout(timer);
+    if (timeout?.signal.aborted === true && options.signal?.aborted !== true) throw new ApiError(0, 'NETWORK', 'Request timed out');
+    throw error;
+  }
+  clearTimeout(timer);
   let data: unknown;
   if (text) {
     try {
@@ -112,9 +150,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 }
 
 export const api = {
-  get: <T>(path: string, query?: object, signal?: AbortSignal) =>
-    apiRequest<T>(path, { method: 'GET', ...(query ? { query } : {}), signal }),
-  post: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'POST', body: body ?? {} }),
+  get: <T>(path: string, query?: object, signal?: AbortSignal, timeoutMs?: number) =>
+    apiRequest<T>(path, { method: 'GET', ...(query ? { query } : {}), signal, timeoutMs }),
+  post: <T>(path: string, body?: unknown, timeoutMs?: number) => apiRequest<T>(path, { method: 'POST', body: body ?? {}, timeoutMs }),
   patch: <T>(path: string, body: unknown) => apiRequest<T>(path, { method: 'PATCH', body }),
   put: <T>(path: string, body: unknown) => apiRequest<T>(path, { method: 'PUT', body }),
   delete: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: 'DELETE', ...(body !== undefined ? { body } : {}) }),

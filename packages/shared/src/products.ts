@@ -165,6 +165,14 @@ export type QuantityOp = (typeof QUANTITY_OPS)[number];
 const qtyInt = z.number().int().min(0).max(MAX_QUANTITY);
 
 /**
+ * When the worker actually counted (the phone's clock, ISO 8601). Sent by the scanner for every ADD/REMOVE so a count that
+ * waited offline keeps its real time: the server stores it in the audit event's `meta.countedAt` (the event's own `createdAt`
+ * stays the moment the server applied it, so no existing metric changes). Part of the request fingerprint, so a retried
+ * request must carry the same value (the scanner builds the body once, at tap time).
+ */
+export const countedAtSchema = z.iso.datetime({ offset: true });
+
+/**
  * How the unit count is expressed. Either `amount` (units), or `packs` and/or
  * `singles` with the pack `barcodeUsed` (server computes packs × unitsPerScan + singles).
  * CONTRACT: when `barcodeUsed` is a linked PACK barcode (unitsPerScan > 1) `amount`/`quantity`
@@ -204,6 +212,7 @@ export const addRemoveQuantitySchema = z
     clientOpId: clientOpIdSchema,
     op: z.enum(['ADD', 'REMOVE']),
     ...unitsFields,
+    countedAt: countedAtSchema.optional(),
   })
   .superRefine(validateUnitsExpression);
 
@@ -262,6 +271,15 @@ export const quantityOperationSchema = z.discriminatedUnion('op', [
   correctQuantitySchema,
 ]);
 export type QuantityOperationInput = z.infer<typeof quantityOperationSchema>;
+
+/** `GET /api/products/snapshot`: every product of the ACTIVE session in one answer (the phone's offline copy). */
+export interface ProductSnapshotResponse {
+  /** The active session the products belong to, or null when none is active (then `products` is empty). */
+  countSessionId: string | null;
+  products: ProductDto[];
+  /** Server time of the snapshot (ISO). */
+  generatedAt: string;
+}
 
 export interface QuantityOperationResponse {
   product: ProductDto;

@@ -64,7 +64,12 @@
       "saving": "Saving…",
       "changed": "The product was changed meanwhile. Check that your choice is still right and tap again.",
       "required": "Choose a unit of measure."
-    }
+    },
+    "offline": {
+      "banner": "No connection: your count is saved on this phone and sent by itself when the connection is back.",
+      "onlineOnly": "Setting or correcting a quantity works only with a connection (it needs the current quantity)."
+    },
+    "pending": "Waiting to send: {{delta}}"
   },
   "productForm": {
     "title": "New product",

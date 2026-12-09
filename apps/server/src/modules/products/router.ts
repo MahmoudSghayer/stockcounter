@@ -29,7 +29,12 @@ export function createProductsRouter(ctx: AppContext): Router {
     route({ query: productListQuerySchema }, ({ query }) => productsService.listProducts(ctx.prisma, query)),
   );
 
-  // Must be registered before `/:id`.
+  // Must be registered before `/:id`. The phone's offline copy of the ACTIVE session (see docs/OFFLINE.md).
+  router.get(
+    '/snapshot',
+    route({}, () => productsService.snapshotActive(ctx.prisma, ctx.now())),
+  );
+
   router.get(
     '/by-barcode/:barcode',
     route({ params: barcodeParams, query: productByBarcodeQuerySchema }, async ({ params, query }) => {

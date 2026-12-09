@@ -9,6 +9,7 @@ import { Icon } from '../components/ui/Icon';
 import { Sheet } from '../components/ui/Sheet';
 import { cn } from '../components/ui/cn';
 import { useAuth } from '../features/auth/AuthContext';
+import { ConnectionBadge } from '../offline/ConnectionBadge';
 import { useConnectionState } from '../realtime/RealtimeProvider';
 import { visibleNavItems } from './nav';
 import type { NavId, NavItem } from './nav';
@@ -72,7 +73,7 @@ function SessionChip() {
     <span
       title={session ? t('session.active') : t('session.none')}
       className={cn(
-        'inline-flex max-w-[11rem] items-center gap-2 truncate rounded-full px-3 py-1.5 text-sm font-semibold',
+        'inline-flex min-w-0 max-w-[11rem] items-center gap-2 truncate rounded-full px-3 py-1.5 text-sm font-semibold',
         session
           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
           : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
@@ -182,7 +183,7 @@ function TopBar() {
       <span className="text-lg font-extrabold md:hidden">{t('appName')}</span>
       <div className="flex items-center gap-2">
         <SessionChip />
-        <ConnectionDot />
+        <ConnectionBadge fallback={<ConnectionDot />} />
       </div>
     </header>
   );

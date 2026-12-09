@@ -12,6 +12,7 @@ import type { Actor } from '../../auth/actor.js';
 import { newOperationId } from '../../auth/tokens.js';
 import type { AppContext } from '../../context.js';
 import { runIdempotent } from '../../db/idempotency.js';
+import { countedAtMeta } from '../audit/counted-at.js';
 import { auditService } from '../audit/service.js';
 import { requireActiveSession } from '../count-sessions/service.js';
 import { productsService } from '../products/service.js';
@@ -96,6 +97,7 @@ export async function scan(ctx: AppContext, actor: Actor, input: ScanInput): Pro
             result: found ? 'FOUND' : 'UNKNOWN',
             ...(input.format ? { format: input.format } : {}),
             ...(found ? { matchedBarcode: found.matchedBarcode } : {}),
+            ...countedAtMeta(ctx.now(), input.countedAt),
           },
         },
         { after, realtime: ctx.realtime },

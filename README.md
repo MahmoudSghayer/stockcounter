@@ -7,6 +7,7 @@ computers on the same Wi-Fi use it in the browser. Nothing goes to the cloud.
 
 - **Counting:** barcode scanner (EAN-13/8, UPC-A/E, Code 128…), manual entry, multi-packs (a 6-pack barcode adds 6
   units to one product), exact prices in ₪ (stored as integer agorot), no lost updates when many people count at once.
+- **Offline scanning:** if a phone loses Wi-Fi mid-count, scanning goes on (counts are kept on the phone and sent by themselves, once, when the connection is back; unknown barcodes wait in a "to identify" list). The scanner page must already be open. See [docs/OFFLINE.md](docs/OFFLINE.md).
 - **Unknown products:** history from earlier sessions → local reference data → live sources (BarcodeOfIsrael, WizStore) → typing the name.
 - **Printable count notebook:** the count written into the owner's own Excel template (Excel page → "Count book" tab, or the "Printable count book" button of a session): the only export.
 - **Audit:** every change, who made it and when; admin analytics per user.

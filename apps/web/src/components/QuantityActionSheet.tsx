@@ -28,6 +28,22 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 type PartialBody = DistributiveOmit<QuantityRequest, 'clientOpId' | 'method'>;
 type ConflictState = { details: VersionConflictDetails; pending: PartialBody };
 
+/** What a count that was kept on the phone (no connection, or older counts still waiting) answers instead of a server reply. */
+export interface QueuedQuantityResult {
+  queued: true;
+  /** The product with the optimistic total (last known quantity + this phone's unconfirmed units). */
+  product: ProductDto;
+  qtyDelta: number;
+}
+
+/** The scanner's offline mode for the sheet. Absent (product pages): the sheet behaves exactly as before. */
+export interface QuantityQueue {
+  /** No connection: Set / Correct are disabled (they need the current version) and the count is kept on the phone. */
+  offline: boolean;
+  /** Units counted on this phone that the server has not confirmed yet: added to the shown total, marked as pending. */
+  pendingDelta: number;
+}
+
 export interface QuantityActionSheetProps {
   open: boolean;
   /** The product snapshot (with `version` and `barcodes`). Newer snapshots pushed in later (real-time) replace it. */
@@ -39,8 +55,12 @@ export interface QuantityActionSheetProps {
   onClose: () => void;
   /** Called with the server's answer after a successful change (the sheet then closes itself). */
   onApplied?: (result: QuantityOperationResponse) => void;
-  /** Override the transport (tests). Default: POST /api/products/:id/quantity. */
-  submit?: (productId: string, body: QuantityRequest) => Promise<QuantityOperationResponse>;
+  /** Called when the count was kept on the phone instead (see `QueuedQuantityResult`); the sheet then closes itself. */
+  onQueued?: (result: QueuedQuantityResult) => void;
+  /** Offline-aware counting (the scanner). ADD/REMOVE bodies then carry `countedAt`, the moment of the tap. */
+  queue?: QuantityQueue;
+  /** Override the transport (tests, the offline queue). Default: POST /api/products/:id/quantity. */
+  submit?: (productId: string, body: QuantityRequest) => Promise<QuantityOperationResponse | QueuedQuantityResult>;
   /**
    * The scanner's panel: opens straight on a huge "+1" (a pack barcode: "+1 pack (N units)"), a custom number with big
    * -/+ steppers and an "Add" button, and "Set counted" / "Correct" under "More options". Nothing is added without a tap.
@@ -137,6 +157,8 @@ function QuantityActionSheetBody({
   method = 'MANUAL',
   onClose,
   onApplied,
+  onQueued,
+  queue,
   submit = productsApi.applyQuantity,
   quick = false,
 }: Omit<QuantityActionSheetProps, 'open' | 'product'> & { product: ProductDto }) {
@@ -163,6 +185,14 @@ function QuantityActionSheetBody({
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
   const opIdRef = useRef(newClientOpId());
+  // The moment of the tap, fixed with the operation id: a resend of the same operation carries the same body.
+  const countedAtRef = useRef<string | null>(null);
+  const renewOp = (): void => {
+    opIdRef.current = newClientOpId();
+    countedAtRef.current = null;
+  };
+  const offline = queue?.offline ?? false;
+  const pendingDelta = queue?.pendingDelta ?? 0;
   const unitOpIdRef = useRef(newClientOpId());
   const [unitChoice, setUnitChoice] = useState<string | null>(null);
 
@@ -175,6 +205,8 @@ function QuantityActionSheetBody({
   const selectedPack = packLinks.find((b) => b.barcode === packBarcode) ?? scannedPack ?? packLinks[0] ?? null;
 
   const money = (agorot: number) => formatILS(agorot, locale);
+  /** The total the worker sees: the last known quantity + this phone's counts that are still waiting to be sent. */
+  const shownQuantity = current.quantity + pendingDelta;
 
   /** Units the user typed (packs × N + singles, or a plain amount). `null` = not a valid number yet. */
   const parseUnits = (): { units: number; fields: Record<string, unknown> } | null => {
@@ -193,24 +225,34 @@ function QuantityActionSheetBody({
     setBusy(true);
     setError(null);
     try {
-      const body = { ...partial, clientOpId: opIdRef.current, method } as QuantityRequest;
+      let countedAt: { countedAt?: string } = {};
+      if (queue && (partial.op === 'ADD' || partial.op === 'REMOVE')) {
+        countedAtRef.current ??= new Date().toISOString();
+        countedAt = { countedAt: countedAtRef.current };
+      }
+      const body = { ...partial, ...countedAt, clientOpId: opIdRef.current, method } as QuantityRequest;
       const result = await submit(current.id, body);
-      opIdRef.current = newClientOpId();
+      renewOp();
+      if ('queued' in result) {
+        onQueued?.(result);
+        onClose();
+        return;
+      }
       setOverride(result.product);
       onApplied?.(result);
       onClose();
     } catch (err) {
       if (isApiError(err, 'VERSION_CONFLICT')) {
-        opIdRef.current = newClientOpId();
+        renewOp();
         setConflict({ details: err.details as VersionConflictDetails, pending: partial });
       } else if (isApiError(err, 'NEGATIVE_QUANTITY')) {
-        opIdRef.current = newClientOpId();
+        renewOp();
         const details = err.details as { current?: ProductDto } | undefined;
         if (details?.current) setOverride(details.current);
         setError(t('quantity.errors.negative', { quantity: details?.current?.quantity ?? current.quantity }));
       } else {
         // A network failure keeps the same clientOpId, so retrying the same tap is safe.
-        if (!isApiError(err, 'NETWORK')) opIdRef.current = newClientOpId();
+        if (!isApiError(err, 'NETWORK')) renewOp();
         setError(errorMessage(err));
       }
     } finally {
@@ -219,7 +261,7 @@ function QuantityActionSheetBody({
   };
 
   // The scanner's panel asks ONCE for the unit of measure of a product that has none, before its first count.
-  const needsUnit = quick && mode === 'quick' && current.unitLabel === null;
+  const needsUnit = quick && mode === 'quick' && current.unitLabel === null && !offline; // naming the unit needs the server
   const saveUnit = async (): Promise<void> => {
     const unit = unitChoice?.trim() ?? '';
     if (unit === '') return setError(t('quantity.unit.required'));
@@ -315,7 +357,7 @@ function QuantityActionSheetBody({
   const preview = (() => {
     const parsed = parseUnits();
     if (!parsed) return null;
-    if (mode === 'add') return current.quantity + parsed.units;
+    if (mode === 'add') return shownQuantity + parsed.units;
     if (mode === 'set' || mode === 'correct') return parsed.units;
     return null;
   })();
@@ -368,10 +410,15 @@ function QuantityActionSheetBody({
         <dl className="space-y-1.5 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
           <Row label={t('quantity.barcode')}>{current.primaryBarcode}</Row>
           <Row label={t('quantity.current')}>
-            <span className="text-2xl">{current.quantity}</span>
+            <span className="text-2xl">{shownQuantity}</span>
+            {pendingDelta !== 0 ? (
+              <span className="ms-2 text-sm font-semibold text-amber-600 dark:text-amber-400" data-testid="pending-marker">
+                {t('quantity.pending', { delta: pendingDelta > 0 ? `+${pendingDelta}` : String(pendingDelta) })}
+              </span>
+            ) : null}
           </Row>
           <Row label={t('quantity.unitPrice')}>{money(current.unitPriceAgorot)}</Row>
-          <Row label={t('quantity.totalValue')}>{money(current.valueAgorot)}</Row>
+          <Row label={t('quantity.totalValue')}>{money(shownQuantity * current.unitPriceAgorot)}</Row>
         </dl>
 
         {scannedPack ? (
@@ -429,6 +476,11 @@ function QuantityActionSheetBody({
           </div>
         ) : mode === 'quick' ? (
           <div className="space-y-5" data-testid="quick-panel">
+            {offline ? (
+              <p role="status" data-testid="offline-banner" className="rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
+                {t('quantity.offline.banner')}
+              </p>
+            ) : null}
             {/* One tap = +1 (a pack barcode: +1 pack). Nothing is added until this is tapped. */}
             <button
               type="button"
@@ -456,8 +508,8 @@ function QuantityActionSheetBody({
               {quickUnits !== null && quickUnits > 0 ? (
                 <p className="text-center text-sm font-semibold text-slate-700 dark:text-slate-200" data-testid="quick-preview">
                   {scannedPack
-                    ? t('quantity.quick.previewPack', { packs: quickValue, units: quickUnits, total: current.quantity + quickUnits })
-                    : t('quantity.quick.previewUnits', { total: current.quantity + quickUnits })}
+                    ? t('quantity.quick.previewPack', { packs: quickValue, units: quickUnits, total: shownQuantity + quickUnits })
+                    : t('quantity.quick.previewUnits', { total: shownQuantity + quickUnits })}
                 </p>
               ) : null}
               <Button size="lg" fullWidth onClick={addCustom} loading={busy} disabled={quickUnits === null || quickUnits < 1} data-testid="quick-add">
@@ -475,7 +527,7 @@ function QuantityActionSheetBody({
                   size="lg"
                   variant="secondary"
                   onClick={() => { setError(null); setQuantityText(String(current.quantity)); setMode('set'); }}
-                  disabled={busy}
+                  disabled={busy || offline}
                 >
                   {t('quantity.set')}
                 </Button>
@@ -483,10 +535,15 @@ function QuantityActionSheetBody({
                   size="lg"
                   variant="secondary"
                   onClick={() => { setError(null); setQuantityText(String(current.quantity)); setMode('correct'); }}
-                  disabled={busy}
+                  disabled={busy || offline}
                 >
                   {t('quantity.correct')}
                 </Button>
+                {offline ? (
+                  <p data-testid="offline-online-only" className="text-center text-sm text-slate-600 dark:text-slate-300">
+                    {t('quantity.offline.onlineOnly')}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -503,7 +560,7 @@ function QuantityActionSheetBody({
               size="lg"
               variant="secondary"
               onClick={() => { setError(null); setQuantityText(String(current.quantity)); setMode('set'); }}
-              disabled={busy}
+              disabled={busy || offline}
             >
               {t('quantity.set')}
             </Button>
@@ -511,7 +568,7 @@ function QuantityActionSheetBody({
               size="lg"
               variant="secondary"
               onClick={() => { setError(null); setQuantityText(String(current.quantity)); setMode('correct'); }}
-              disabled={busy}
+              disabled={busy || offline}
             >
               {t('quantity.correct')}
             </Button>
@@ -553,12 +610,17 @@ function QuantityActionSheetBody({
                 </Button>
               </div>
             ) : (
-              <Button size="lg" fullWidth loading={busy} onClick={() => applySetOrCorrect(mode === 'set' ? 'SET' : 'CORRECT')}>
+              <Button size="lg" fullWidth loading={busy} disabled={offline} onClick={() => applySetOrCorrect(mode === 'set' ? 'SET' : 'CORRECT')}>
                 {mode === 'set'
                   ? t('quantity.applySet', { count: parseUnits()?.units ?? 0 })
                   : t('quantity.applyCorrect', { count: parseUnits()?.units ?? 0 })}
               </Button>
             )}
+            {offline && mode !== 'add' ? (
+              <p data-testid="offline-online-only" className="text-center text-sm text-slate-600 dark:text-slate-300">
+                {t('quantity.offline.onlineOnly')}
+              </p>
+            ) : null}
             <Button variant="ghost" fullWidth disabled={busy} onClick={() => { setError(null); setMode(home); }}>
               {t('quantity.back')}
             </Button>

@@ -9,6 +9,21 @@ type ActivityListener = (event: ActivityEventDto) => void;
 // Module-level on purpose: screens subscribe outside React, the client below fans every `activity:new` into them.
 const activityListeners = new Set<ActivityListener>();
 const reconnectListeners = new Set<() => void>();
+const productListeners = new Set<(product: ProductDto) => void>();
+const sessionListeners = new Set<() => void>();
+
+/**
+ * Subscribe (outside React) to product snapshots (`product:created` / `product:updated`) and to `session:status`: the offline
+ * scanner keeps its local copy of the active session current with them. Returns the unsubscribe function.
+ */
+export function subscribeProductEvents(onProduct: (product: ProductDto) => void, onSessionStatus?: () => void): () => void {
+  productListeners.add(onProduct);
+  if (onSessionStatus) sessionListeners.add(onSessionStatus);
+  return () => {
+    productListeners.delete(onProduct);
+    if (onSessionStatus) sessionListeners.delete(onSessionStatus);
+  };
+}
 
 /**
  * Subscribe (outside React) to the sanitized payload of `activity:new` arriving on the app-wide socket, so a screen never
@@ -83,9 +98,13 @@ export function createRealtimeClient(queryClient: QueryClient, onState: (state: 
     queryClient.setQueryData<{ product: ProductDto }>(qk.products.detail(product.id), { product });
     void queryClient.invalidateQueries({ queryKey: ['products', 'list'] });
     void queryClient.invalidateQueries({ queryKey: qk.sessions.all });
+    notifyAll(productListeners, product);
   });
 
-  socket.on('product:updated', ({ product }) => patchProduct(queryClient, product));
+  socket.on('product:updated', ({ product }) => {
+    patchProduct(queryClient, product);
+    notifyAll(productListeners, product);
+  });
 
   socket.on('activity:new', ({ event }) => {
     void queryClient.invalidateQueries({ queryKey: qk.audit.all });
@@ -100,6 +119,7 @@ export function createRealtimeClient(queryClient: QueryClient, onState: (state: 
     });
     void queryClient.invalidateQueries({ queryKey: qk.sessions.all });
     void queryClient.invalidateQueries({ queryKey: qk.products.all });
+    notifyAll(sessionListeners);
   });
 
   return {
