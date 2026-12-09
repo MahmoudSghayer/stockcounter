@@ -1,0 +1,49 @@
+{
+  "name": "stockcounter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local multi-user inventory counting web app (React + Express + SQLite/Prisma + Socket.IO + local Ollama AI)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "postinstall": "node scripts/postinstall.mjs",
+    "dev": "concurrently -k -n server,web -c blue,green \"npm run dev -w @stockcounter/server\" \"npm run dev -w @stockcounter/web\"",
+    "dev:https": "concurrently -k -n server,web -c blue,green \"npm run dev -w @stockcounter/server\" \"npm run dev:https -w @stockcounter/web\"",
+    "build": "npm run build -w @stockcounter/shared && npm run build -w @stockcounter/server && npm run build -w @stockcounter/web",
+    "start": "npm run start -w @stockcounter/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint . --ignore-pattern \"**/.claude/**\"",
+    "test": "npm run test --workspaces --if-present",
+    "verify": "npm run typecheck && npm run lint && npm run test",
+    "backup": "npm run backup -w @stockcounter/server --",
+    "restore": "npm run restore -w @stockcounter/server --",
+    "backup:github": "node scripts/publish-backup.mjs",
+    "db:check": "npm run db:check -w @stockcounter/server --",
+    "db:migrate": "npm run db:migrate -w @stockcounter/server",
+    "db:seed": "npm run db:seed -w @stockcounter/server --",
+    "create-admin": "npm run create-admin -w @stockcounter/server --",
+    "certs": "npm run certs -w @stockcounter/server --",
+    "ai:benchmark": "npm run ai:benchmark -w @stockcounter/server --",
+    "test:e2e": "npm run build -w @stockcounter/web && playwright test -c e2e/playwright.config.ts",
+    "reference:sync": "npm run reference:sync -w @stockcounter/server --",
+    "reference:lookup": "npm run reference:lookup -w @stockcounter/server --",
+    "reference:cli": "npm run reference:cli -w @stockcounter/server --"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "jsdom": "29.1.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

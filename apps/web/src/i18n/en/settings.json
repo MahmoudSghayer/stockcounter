@@ -1,0 +1,167 @@
+{
+  "title": "Settings",
+  "description": "Backups, the recognition model, negative quantities and more.",
+  "loading": "Loading the settings…",
+  "form": {
+    "save": "Save changes",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "reset": "Discard changes",
+    "invalid": "Some values are not valid",
+    "unchanged": "Nothing changed"
+  },
+  "backup": {
+    "heading": "Backups",
+    "intro": "A consistent copy of the database is taken while people keep counting. Backups are stored on this computer only, never in the web folder.",
+    "maintenance": "The system is in maintenance mode: a restore is running. You can read, but changes are paused.",
+    "status": {
+      "lastBackup": "Last backup",
+      "never": "No backup yet",
+      "next": "Next automatic backup",
+      "off": "Automatic backups are off",
+      "now": "any moment now",
+      "count": "{{count}} backups, {{size}}",
+      "database": "Database size: {{size}}",
+      "folder": "Backups folder",
+      "running": "A backup is running…",
+      "integrityOk": "Integrity check of the live database: OK",
+      "integrityBad": "Integrity check of the live database FAILED: {{message}}",
+      "integrityNever": "The live database has not been checked yet",
+      "integrityAt": "last checked {{time}}",
+      "lastError": "Last backup problem ({{time}}): {{message}}"
+    },
+    "schedule": {
+      "heading": "Automatic backups",
+      "enabled": "Take backups automatically",
+      "interval": "Every how many hours",
+      "intervalHint": "For example 2 = every two hours (0.25 is the shortest).",
+      "keepLast": "Keep this many of the newest automatic backups",
+      "keepDaily": "Also keep the newest backup of this many days",
+      "keepHint": "Older automatic backups are deleted. Backups you took by hand are never deleted automatically."
+    },
+    "actions": {
+      "backupNow": "Back up now",
+      "backingUp": "Backing up…",
+      "note": "Note (optional)",
+      "checkNow": "Check integrity now",
+      "checking": "Checking…",
+      "created": "Backup created: {{file}}",
+      "failedCheck": "The backup was written but FAILED its integrity check. Do not rely on it.",
+      "pruned": "{{count}} old backups were deleted by the retention rule.",
+      "checkOk": "The live database passed the integrity check.",
+      "checkBad": "The live database FAILED the integrity check: {{message}}"
+    },
+    "list": {
+      "heading": "Backups on this computer",
+      "empty": "There are no backups yet.",
+      "file": "File",
+      "kind": "Type",
+      "time": "Taken",
+      "size": "Size",
+      "integrity": "Integrity",
+      "by": "By",
+      "note": "Note",
+      "restore": "Restore…",
+      "kinds": {
+        "AUTO": "Automatic",
+        "MANUAL": "Manual",
+        "PRE_RESTORE": "Before a restore",
+        "UNTRACKED": "Not registered"
+      },
+      "integrityOk": "OK",
+      "integrityBad": "FAILED",
+      "integrityUnknown": "not checked"
+    },
+    "restore": {
+      "title": "Restore from a backup",
+      "loading": "Checking the file…",
+      "contains": "This backup holds {{users}} users, {{sessions}} inventory sessions, {{products}} products and {{events}} audit events.",
+      "newest": "Its newest audit event is from {{time}}.",
+      "pending": "{{count}} database updates will be applied to the copy before the restore.",
+      "problem": "This file cannot be restored: {{problem}}",
+      "warning": "The restore replaces ALL current data with the data in this backup. Anything added after the backup was taken will not be there. A backup of the current state is taken first.",
+      "effects": "While it runs the system is in maintenance mode (reading works, changes are paused) and every device reconnects when it ends. You may have to sign in again.",
+      "confirmCheck": "I understand that the current data will be replaced",
+      "confirm": "Restore now",
+      "running": "Restoring… please keep this window open",
+      "done": "The restore finished in {{seconds}} seconds. The state before it was saved as {{file}}.",
+      "signInAgain": "You may have to sign in again.",
+      "reload": "Reload the page",
+      "failed": "The restore did not complete and the previous data is still in place: {{message}}",
+      "cancel": "Cancel"
+    }
+  },
+  "general": {
+    "heading": "General",
+    "allowNegative": {
+      "label": "Allow negative quantities",
+      "hint": "Off by default: removing more units than the count holds is refused."
+    },
+    "timezone": {
+      "label": "Time zone",
+      "hint": "Used for the daily buckets of backups and for the dates in Excel exports."
+    }
+  },
+  "reference": {
+    "heading": "Barcode reference sources",
+    "intro": "Where the app looks up an unknown barcode before it asks for a photo. Results are only suggestions that a person confirms.",
+    "sources": {
+      "local": "Learned from your team's products",
+      "priceFile": "Israeli price-transparency files",
+      "openFoodFacts": "Open Food Facts (ODbL)",
+      "openProductsFacts": "Open Products Facts (ODbL)",
+      "openBeautyFacts": "Open Beauty Facts (ODbL)",
+      "openPetFoodFacts": "Open Pet Food Facts (ODbL)",
+      "barcodeOfIsrael": "BarcodeOfIsrael community export (ODbL)",
+      "gs1": "GS1 Israel (when you have access)",
+      "barcodeOfIsraelLive": "BarcodeOfIsrael live lookup",
+      "wizstore": "WizStore live lookup (needs a key)",
+      "upcitemdb": "UPCitemdb live lookup (free trial)"
+    },
+    "israelOnly": {
+      "label": "Open Food Facts: only products sold in Israel",
+      "hint": "Off by default, so imported products are found too. Takes effect at the next update."
+    },
+    "maxStores": {
+      "label": "Branches read per chain",
+      "hint": "At most this many branches of each chain (1 to 50). A chain stops earlier when another branch adds almost nothing new."
+    },
+    "wizstoreBudget": {
+      "label": "WizStore lookups per day",
+      "hint": "Own limit below WizStore's free tier (1,000 a day, 60 a minute)."
+    },
+    "upcitemdbBudget": {
+      "label": "UPCitemdb lookups per day",
+      "hint": "The free trial allows 100 a day."
+    },
+    "key": {
+      "heading": "WizStore API key",
+      "set": "A key is set ({{source}}).",
+      "notSet": "No key is set.",
+      "sourceSettings": "from this page",
+      "sourceEnvironment": "from the .env file",
+      "input": "New key",
+      "hint": "The key is stored on the server only. It is never shown again, never sent to browsers and masked in the audit log.",
+      "save": "Save key",
+      "remove": "Remove key",
+      "saved": "The key was saved.",
+      "removed": "The key was removed."
+    }
+  },
+  "server": {
+    "heading": "Server",
+    "intro": "Restarting the server loads a new version after a build. Devices lose the connection for a moment; nobody has to sign in again.",
+    "restart": "Restart server",
+    "unavailable": "Not available: the server is not running under its launcher (scripts\\run-server.ps1 or the StockCounter scheduled task), so it would not start again. Start it that way and the button works.",
+    "confirmTitle": "Restart the server?",
+    "confirmBody": "Every device is disconnected for a short time and counting pauses until the server is back. Nothing that was saved is lost.",
+    "confirm": "Restart now",
+    "cancel": "Cancel",
+    "restarting": "Restarting the server… this page reloads when it is back.",
+    "failed": "The server did not answer in time. Check it on the PC, then reload this page.",
+    "reload": "Reload the page"
+  },
+  "errors": {
+    "load": "Could not load the settings."
+  }
+}

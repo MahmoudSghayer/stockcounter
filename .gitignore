@@ -1,0 +1,40 @@
+# dependencies
+node_modules/
+
+# builds
+dist/
+build/
+*.tsbuildinfo
+apps/server/src/generated/
+
+# env and secrets
+.env
+.env.*
+!.env.example
+# Generated certificates and keys (the root CA private key must NEVER be committed). They live in
+# <DATA_DIR>/certs (data/ is ignored); `/certs/` is anchored so the source folder apps/server/src/certs/ is tracked.
+/certs/
+*.pem
+*.key
+*.crt
+
+# local data (database, backups) - lives in DATA_DIR outside the repo by default
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# tests
+coverage/
+playwright-report/
+test-results/
+apps/server/test/.tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log

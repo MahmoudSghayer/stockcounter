@@ -1,0 +1,121 @@
+{
+  "title": "נתוני ייחוס",
+  "description": "מאגר ברקודים מקומי שמציע שמות ומחירי מדף כרמז בלבד. הוא עובד גם בלי אינטרנט ומתעדכן ידנית או אוטומטית.",
+  "totalItems": "{{count, number}} פריטים במאגר המקומי",
+  "updateAll": "עדכן הכול",
+  "updateNow": "עדכן עכשיו",
+  "updating": "מעדכן…",
+  "syncStarted": "העדכון התחיל ברקע. אפשר להמשיך לעבוד.",
+  "syncNothing": "אין מקור פעיל שאפשר לעדכן עכשיו.",
+  "loadError": "לא ניתן לטעון את מצב נתוני הייחוס.",
+  "retry": "נסה שוב",
+  "sources": {
+    "heading": "מקורות שנשמרים במחשב",
+    "intro": "ההפעלה והכיבוי משפיעים על החיפוש ועל העדכונים האוטומטיים (בלילה ובבוקר). מקור כבוי לא מופיע בהצעות.",
+    "enabled": "מופעל",
+    "lastSync": "עדכון אחרון",
+    "items": "פריטים",
+    "never": "טרם עודכן",
+    "lastError": "שגיאה אחרונה",
+    "details": "פרטי העדכון האחרון",
+    "status": {
+      "OK": "תקין",
+      "ERROR": "שגיאה",
+      "RUNNING": "מתעדכן",
+      "QUEUED": "ממתין בתור",
+      "NEVER": "טרם עודכן",
+      "NOT_CONFIGURED": "לא מוגדר"
+    },
+    "phase": {
+      "QUEUED": "ממתין בתור",
+      "LISTING": "מחפש קבצים",
+      "DOWNLOADING": "מוריד",
+      "IMPORTING": "מייבא",
+      "FINALIZING": "מסיים"
+    },
+    "written": "{{count, number}} נכתבו",
+    "LOCAL": {
+      "name": "נלמד מהצוות שלכם",
+      "description": "שמות שהצוות נתן למוצרים עם ברקוד חדש. מוצעים ראשונים בכל ספירה הבאה, בלי מחיר."
+    },
+    "PRICE_FILE": {
+      "name": "קבצי שקיפות מחירים",
+      "description": "שמות, ברקודים ומחירי מדף שמפרסמות רשתות רבות של סופרמרקטים ופארם. המחיר הוא רמז בלבד."
+    },
+    "OPEN_FOOD_FACTS": {
+      "name": "Open Food Facts",
+      "description": "מאגר פתוח (ODbL) של מוצרי מזון מכל העולם. הקובץ גדול ולכן מתעדכן אחת לשבוע."
+    },
+    "OPEN_PRODUCTS_FACTS": {
+      "name": "Open Products Facts",
+      "description": "מאגר פתוח של מוצרים שאינם מזון, כמו אלקטרוניקה ומוצרים לבית (ODbL). מתעדכן אחת לשבוע."
+    },
+    "OPEN_BEAUTY_FACTS": {
+      "name": "Open Beauty Facts",
+      "description": "מאגר פתוח של קוסמטיקה וטואלטיקה (ODbL). מתעדכן אחת לשבוע."
+    },
+    "OPEN_PET_FOOD_FACTS": {
+      "name": "Open Pet Food Facts",
+      "description": "מאגר פתוח של מזון לחיות מחמד (ODbL). מתעדכן אחת לשבוע."
+    },
+    "BARCODE_OF_ISRAEL": {
+      "name": "BarcodeOfIsrael - ייצוא קהילתי",
+      "description": "השכבה הקהילתית הפתוחה (ODbL) של האתר, ברובה עותק של Open Food Facts. כבוי כברירת מחדל."
+    },
+    "GS1": {
+      "name": "GS1 ישראל",
+      "description": "מקום שמור לחיבור עתידי. לא מוגדר עד שתהיה גישה לשירות."
+    }
+  },
+  "live": {
+    "heading": "חיפוש חי (רק כשיש חיבור, רק כשהמאגר המקומי לא מכיר את הברקוד)",
+    "boi": {
+      "name": "BarcodeOfIsrael - בדיקה חיה",
+      "description": "בקשה אחת בשנייה לכל היותר, המתנה של עד 5 שניות."
+    },
+    "wizstore": {
+      "name": "WizStore - בדיקה חיה",
+      "description": "דורש מפתח אישי בשרת. התשובות נשמרות בזיכרון עד 24 שעות בלבד ולא נשמרות במאגר."
+    },
+    "upcitemdb": {
+      "name": "UPCitemdb - בדיקה חיה",
+      "description": "לאלקטרוניקה ולמוצרים כלליים. שירות ניסיון חינמי (עד 100 חיפושים ביום). התשובות נשמרות בזיכרון בלבד ולא נשמרות במאגר."
+    },
+    "keyConfigured": "מפתח מוגדר",
+    "keyMissing": "אין מפתח (WIZSTORE_API_KEY)",
+    "budget": "מכסה יומית",
+    "budgetUsed": "{{used}} מתוך {{limit}} שימושים היום",
+    "saveBudget": "שמור מכסה"
+  },
+  "test": {
+    "heading": "בדיקת חיפוש",
+    "barcodeLabel": "ברקוד",
+    "barcodePlaceholder": "למשל 7290000066318",
+    "lookup": "חפש ברקוד",
+    "nameLabel": "שם מוצר",
+    "namePlaceholder": "למשל במבה אסם",
+    "search": "חפש לפי שם",
+    "noHits": "לא נמצאו הצעות.",
+    "invalidBarcode": "הברקוד אינו תקין (בדקו את ספרת הביקורת).",
+    "tooShort": "הקלידו לפחות שני תווים.",
+    "resultsFor": "תוצאות עבור {{query}}",
+    "live": "חי",
+    "local": "מקומי",
+    "priceHint": "מחיר מדף (רמז בלבד)",
+    "brand": "מותג",
+    "size": "גודל"
+  },
+  "attribution": {
+    "heading": "מקורות ורישיונות",
+    "intro": "הנתונים מוצגים עם ציון המקור. מחיר מדף הוא רמז בלבד ואינו מחיר המלאי.",
+    "off": "נתוני Open Food Facts זמינים ברישיון ODbL 1.0. © תורמי Open Food Facts.",
+    "boi": "BarcodeOfIsrael: הנתונים הקהילתיים ברישיון ODbL 1.0, והתמונות ברישיון CC BY-SA 3.0.",
+    "wizstore": "מקור: WizStore",
+    "wizstoreNote": "תשובות WizStore נשמרות בזיכרון עד 24 שעות ואינן נשמרות במאגר המקומי.",
+    "priceFile": "קבצי מחירון שקוף שרשתות השיווק מפרסמות לפי חוק קידום התחרות בענף המזון.",
+    "openFacts": "נתוני Open Products Facts, Open Beauty Facts ו-Open Pet Food Facts זמינים ברישיון ODbL 1.0. © התורמים של כל מאגר.",
+    "upcitemdb": "מקור: UPCitemdb",
+    "upcitemdbNote": "תשובות UPCitemdb נשמרות בזיכרון בלבד ואינן נשמרות במאגר המקומי.",
+    "license": "הרישיון"
+  }
+}

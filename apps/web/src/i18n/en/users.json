@@ -1,0 +1,116 @@
+{
+  "title": "User Management",
+  "description": "Create users, reset passwords, deactivate and review login history.",
+  "new": "New user",
+  "search": "Search by name or username",
+  "empty": "No users yet.",
+  "noMatches": "No user matches your search.",
+  "you": "You",
+  "lastLogin": "Last login",
+  "never": "never",
+  "back": "All users",
+  "status": {
+    "active": "Active",
+    "inactive": "Deactivated"
+  },
+  "role": {
+    "ADMIN": "Admin",
+    "COUNTER": "Worker"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
+  "create": {
+    "title": "New user",
+    "username": "Username",
+    "usernameHint": "3 to 32 characters: lowercase letters, digits, dot, dash or underscore.",
+    "usernameTaken": "This username is already taken.",
+    "displayName": "Display name",
+    "password": "Password",
+    "passwordHint": "At least 8 characters.",
+    "language": "Interface language",
+    "submit": "Create user",
+    "errors": {
+      "username": "Use 3 to 32 lowercase letters, digits, dots, dashes or underscores.",
+      "displayName": "Enter a name (up to 80 characters).",
+      "password": "The password must be at least 8 characters."
+    },
+    "role": "Role",
+    "roleHintWorker": "A Worker can log in, scan, count and add products. New accounts start as Workers.",
+    "roleHintAdmin": "An Admin can also manage users, inventory sessions, reports, Excel files and settings."
+  },
+  "profile": {
+    "title": "Account details",
+    "save": "Save changes",
+    "saved": "Saved.",
+    "role": "Role",
+    "demoteSelfTitle": "Make yourself a Worker?",
+    "demoteSelfMessage": "You will lose access to users, analytics, reports and settings, and you will be signed out so the change takes effect. Another admin can give it back.",
+    "demoteSelfConfirm": "Make me a Worker"
+  },
+  "account": {
+    "title": "Account",
+    "analytics": "Open analytics",
+    "created": "Created"
+  },
+  "resetPassword": {
+    "open": "Reset password",
+    "title": "Reset password for {{name}}",
+    "hint": "The new password works immediately. The user's other login sessions are signed out.",
+    "newPassword": "New password",
+    "confirm": "Repeat the new password",
+    "mismatch": "The two passwords are not the same.",
+    "submit": "Reset password",
+    "done": "Password changed. {{count}} login sessions were signed out."
+  },
+  "deactivate": {
+    "button": "Deactivate account",
+    "title": "Deactivate {{name}}?",
+    "message": "{{name}} will be signed out on every device and will not be able to log in until you activate the account again. Their history stays.",
+    "confirm": "Deactivate",
+    "self": "You cannot deactivate your own account."
+  },
+  "activate": {
+    "button": "Activate account",
+    "title": "Activate {{name}}?",
+    "message": "{{name}} will be able to log in again.",
+    "confirm": "Activate"
+  },
+  "sessions": {
+    "title": "Devices and login sessions",
+    "hint": "Logins that are still valid. Revoking one signs that device out immediately.",
+    "empty": "No active login sessions.",
+    "current": "This device",
+    "device": "{{browser}} on {{os}}",
+    "unknownDevice": "Unknown device",
+    "deviceId": "ID",
+    "signedIn": "Signed in",
+    "lastSeen": "Last seen",
+    "revoke": "Sign out",
+    "revokeTitle": "Sign this device out?",
+    "revokeMessage": "{{name}} will be signed out on this device and has to log in again.",
+    "revokeCurrent": "This is the device you are using now. You will be signed out."
+  },
+  "history": {
+    "title": "Login history",
+    "empty": "No logins recorded yet.",
+    "time": "Time",
+    "event": "Event",
+    "ip": "IP address",
+    "device": "Device",
+    "reason": "Reason",
+    "events": {
+      "LOGIN": "Login",
+      "LOGIN_FAILED": "Failed login",
+      "LOGOUT": "Logout"
+    }
+  },
+  "errors": {
+    "lastAdmin": "This is the last active admin. Make another account an admin first."
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "title": "Products",
+  "description": "Find products in the session and update quantities, names and prices.",
+  "kit": {
+    "loading": "Loading…",
+    "loadFailed": "Could not load the data",
+    "forbidden": "You are not allowed to see this",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "pagination": {
+      "label": "Page navigation",
+      "previous": "Previous",
+      "next": "Next",
+      "status": "Page {{page}} of {{pages}} · {{total}} results"
+    }
+  },
+  "list": {
+    "inSession": "In session: {{name}}",
+    "sessionTotals": "{{products}} products · {{units}} units · {{value}}",
+    "newProduct": "New product",
+    "search": "Search by name or barcode",
+    "searchPlaceholder": "e.g. milk or 7290…",
+    "kindLabel": "Product type",
+    "kinds": { "all": "All", "UNIT": "Singles", "PACK": "Packs" },
+    "sortLabel": "Sort by",
+    "sorts": {
+      "name": "Name",
+      "barcode": "Barcode",
+      "quantity": "Quantity",
+      "value": "Value",
+      "price": "Price",
+      "updatedAt": "Last updated"
+    },
+    "orderAsc": "Ascending (tap to reverse)",
+    "orderDesc": "Descending (tap to reverse)",
+    "noMatches": {
+      "title": "No products found",
+      "description": "Try another name or barcode, or clear the filter."
+    },
+    "empty": {
+      "title": "No products in this session yet",
+      "description": "Scan a barcode on the scanner screen, or add a product by hand."
+    },
+    "total": "{{formatted}} products",
+    "total_one": "1 product",
+    "total_other": "{{formatted}} products",
+    "packOf": "Pack of {{count}}",
+    "packLabel": "Pack",
+    "units": "units",
+    "unitPrice": "Unit price",
+    "totalValue": "Value",
+    "countButton": "Count",
+    "countAria": "Update quantity of {{name}}"
+  },
+  "noSession": {
+    "title": "No active session",
+    "description": "Products are counted inside an active inventory session. Start one to begin.",
+    "createDescription": "Products can only be added to an active session. Start one to begin.",
+    "workerHint": "Ask an administrator to start a session so counting can begin.",
+    "start": "Start a session"
+  },
+  "create": {
+    "title": "New product",
+    "inSession": "It will be added to the session: {{name}}"
+  },
+  "detail": {
+    "back": "Back to products",
+    "backToSession": "Back to the session",
+    "notFound": {
+      "title": "Product not found",
+      "description": "The link may be old, or the product belongs to another session."
+    },
+    "sources": { "SCAN": "Scanned", "MANUAL": "Added by hand", "IMPORT": "Imported from Excel", "COPY": "Cloned from an earlier session" },
+    "readOnly": "This product belongs to the session \"{{name}}\", which is not active. You can view it but not change it.",
+    "openSession": "Open the session",
+    "quantity": "Counted quantity",
+    "unitPrice": "Unit price",
+    "totalValue": "Value",
+    "remove1": "Remove one unit",
+    "add1": "Add one unit",
+    "countOptions": "Add, set or correct the quantity",
+    "edit": "Edit name and price",
+    "saved": "Saved: {{delta}} · quantity is now {{quantity}}",
+    "meta": "Created {{created}} · updated {{updated}}"
+  },
+  "edit": {
+    "title": "Edit product",
+    "name": "Product name",
+    "price": "Unit price (₪)",
+    "priceHint": "e.g. 35.90",
+    "save": "Save",
+    "errors": {
+      "name": "Enter a name (up to 200 characters).",
+      "price": "Invalid price. Up to two digits after the point."
+    },
+    "conflict": {
+      "title": "Someone changed this product meanwhile",
+      "message": "{{name}} changed the product at {{time}}. These are the current values.",
+      "messageUnknown": "The product changed since you opened the editor. These are the current values.",
+      "latestName": "Current name",
+      "latestPrice": "Current price",
+      "yourName": "Name you entered",
+      "yourPrice": "Price you entered",
+      "refreshRetry": "Refresh and save my change again",
+      "keepLatest": "Keep the current values"
+    }
+  },
+  "packs": {
+    "title": "Barcodes",
+    "add": "Link a pack",
+    "addTitle": "Link a pack barcode",
+    "barcode": "Pack barcode",
+    "units": "Units per pack",
+    "unitsHint": "One scan adds this many",
+    "label": "Label (optional)",
+    "labelPlaceholder": "e.g. 6-pack",
+    "link": "Link the pack",
+    "own": "Product barcode",
+    "unitsPerScan": "×{{count}} per scan",
+    "remove": "Remove",
+    "removeAria": "Remove the link of barcode {{barcode}}",
+    "removeTitle": "Remove a pack link",
+    "removeBody": "Barcode {{barcode}} (×{{count}}) will stop adding units to this product. The current quantity does not change, and the action is recorded in the log.",
+    "removeConfirm": "Remove the link",
+    "standaloneHint": "This is a standalone pack product: counted and priced per pack (pack of {{count}}).",
+    "errors": {
+      "barcode": "Invalid barcode: letters and digits, no spaces.",
+      "units": "A whole number from 2 to {{max}}.",
+      "label": "Up to 40 characters."
+    }
+  },
+  "history": {
+    "title": "Product history",
+    "fullLog": "Open the full log",
+    "empty": "No actions on this product yet.",
+    "more": "Show more ({{shown}} of {{total}})"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "appName": "ספירת מלאי",
+  "loading": "טוען…",
+  "retry": "נסה שוב",
+  "cancel": "ביטול",
+  "close": "סגור",
+  "save": "שמור",
+  "confirm": "אישור",
+  "search": "חיפוש",
+  "more": "עוד",
+  "back": "חזרה",
+  "yes": "כן",
+  "no": "לא",
+  "comingSoon": "המסך הזה ייבנה בשלב הבא של הפרויקט.",
+  "nav": {
+    "main": "ניווט ראשי",
+    "mobile": "ניווט תחתון"
+  },
+  "language": {
+    "label": "שפה",
+    "he": "עברית",
+    "en": "English",
+    "switchTo": "עבור לאנגלית"
+  },
+  "theme": {
+    "label": "מראה",
+    "light": "בהיר",
+    "dark": "כהה",
+    "system": "לפי המכשיר",
+    "toggle": "החלף בין מצב בהיר לכהה"
+  },
+  "session": {
+    "active": "ספירה פעילה",
+    "none": "אין ספירה פעילה"
+  },
+  "connection": {
+    "connected": "מחובר בזמן אמת",
+    "connecting": "מתחבר…",
+    "disconnected": "אין חיבור בזמן אמת"
+  },
+  "user": {
+    "signedInAs": "מחובר בתור",
+    "logout": "התנתקות"
+  },
+  "forbidden": {
+    "title": "אין הרשאה",
+    "description": "המסך הזה זמין למנהלים בלבד."
+  },
+  "notFound": {
+    "title": "העמוד לא נמצא",
+    "description": "הכתובת שביקשת לא קיימת.",
+    "home": "חזרה ללוח הבקרה"
+  },
+  "errors": {
+    "BAD_REQUEST": "הבקשה אינה תקינה.",
+    "VALIDATION_ERROR": "יש שדות שאינם תקינים.",
+    "UNAUTHENTICATED": "פג תוקף ההתחברות. יש להתחבר מחדש.",
+    "INVALID_CREDENTIALS": "שם משתמש או סיסמה שגויים.",
+    "ACCOUNT_DISABLED": "החשבון הזה חסום.",
+    "FORBIDDEN": "אין לך הרשאה לפעולה הזו.",
+    "NOT_FOUND": "הפריט לא נמצא.",
+    "CONFLICT": "הפעולה מתנגשת עם מצב קיים.",
+    "VERSION_CONFLICT": "מישהו אחר שינה את הפריט בינתיים.",
+    "DUPLICATE_BARCODE": "הברקוד הזה כבר קיים בספירה.",
+    "SESSION_NOT_ACTIVE": "אפשר לשנות נתונים רק בספירה הפעילה.",
+    "ACTIVE_SESSION_EXISTS": "כבר יש ספירה פעילה. יש לסיים אותה קודם.",
+    "IDEMPOTENCY_CONFLICT": "הפעולה כבר בוצעה בצורה אחרת.",
+    "NEGATIVE_QUANTITY": "הכמות לא יכולה להיות שלילית.",
+    "UNPROCESSABLE": "לא ניתן לבצע את הפעולה.",
+    "PAYLOAD_TOO_LARGE": "הקובץ גדול מדי.",
+    "RATE_LIMITED": "יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.",
+    "MAINTENANCE": "המערכת במצב תחזוקה. נסה שוב בעוד רגע.",
+    "NOT_IMPLEMENTED": "הפעולה הזו עדיין לא זמינה.",
+    "INTERNAL": "אירעה שגיאה בשרת.",
+    "NETWORK": "אין חיבור לשרת. בדוק את הרשת ונסה שוב.",
+    "UNKNOWN": "אירעה שגיאה לא צפויה."
+  }
+}

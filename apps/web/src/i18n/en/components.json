@@ -1,0 +1,131 @@
+{
+  "quantity": {
+    "title": "Product action",
+    "barcode": "Barcode",
+    "current": "Current quantity",
+    "unitPrice": "Unit price",
+    "totalValue": "Total value",
+    "units": "{{count}} units",
+    "scannedPack": "Pack barcode scanned: {{label}} (×{{count}})",
+    "packLabelDefault": "Pack",
+    "add1": "Add 1",
+    "add1Pack": "Add 1 pack (+{{count}})",
+    "addN": "Add another amount",
+    "set": "Set counted quantity",
+    "correct": "Correct quantity",
+    "addTitle": "Add or remove",
+    "setTitle": "Set the counted quantity",
+    "correctTitle": "Correct the quantity",
+    "amount": "Amount (units)",
+    "newQuantity": "The right quantity (units)",
+    "packs": "Packs",
+    "singles": "Single units",
+    "packBarcode": "Pack type",
+    "packOption": "{{label}} (×{{count}})",
+    "unitsInPack": "1 pack = {{count}} units",
+    "increase": "Increase",
+    "decrease": "Decrease",
+    "add": "Add",
+    "remove": "Remove",
+    "applySet": "Set to {{count}}",
+    "applyCorrect": "Correct to {{count}}",
+    "reason": "Reason for the correction",
+    "reasonPlaceholder": "e.g. recount, returned item…",
+    "preview": "After this: {{count}} units",
+    "back": "Back",
+    "working": "Saving…",
+    "quick": {
+      "plusOne": "+1",
+      "plusPack": "+1 pack ({{count}} units)",
+      "otherAmount": "Another amount",
+      "packsToAdd": "Packs to add",
+      "previewUnits": "Total after adding: {{total}}",
+      "previewPack": "{{packs}} packs = {{units}} units · total after adding: {{total}}",
+      "more": "More options"
+    },
+    "conflict": {
+      "title": "The quantity changed in the meantime",
+      "message": "{{name}} changed the quantity to {{quantity}} (at {{time}}).",
+      "messageUnknown": "Someone changed the quantity to {{quantity}}.",
+      "question": "Still set it to {{target}}?",
+      "confirm": "Yes, set {{target}}",
+      "useCurrent": "Keep {{quantity}}"
+    },
+    "errors": {
+      "negative": "The quantity cannot go below zero. Current quantity: {{quantity}}.",
+      "invalidNumber": "Enter a valid whole number.",
+      "amountRequired": "Enter an amount greater than zero.",
+      "reasonRequired": "Please write a reason for the correction."
+    },
+    "unit": {
+      "title": "What is it counted in?",
+      "body": "This product has no unit of measure yet. Choose it once, before the first count.",
+      "confirm": "Confirm and continue",
+      "saving": "Saving…",
+      "changed": "The product was changed meanwhile. Check that your choice is still right and tap again.",
+      "required": "Choose a unit of measure."
+    }
+  },
+  "productForm": {
+    "title": "New product",
+    "modes": {
+      "label": "Product type",
+      "single": "Single product",
+      "standalonePack": "Standalone pack",
+      "packOfExisting": "Pack of an existing product"
+    },
+    "hints": {
+      "single": "One unit, counted and priced on its own.",
+      "standalonePack": "A whole pack counted and priced as one product (e.g. a 6-pack).",
+      "packOfExisting": "A pack barcode that adds several units to a product that already exists."
+    },
+    "barcode": "Barcode",
+    "name": "Product name",
+    "price": "Price per unit (₪)",
+    "priceStandalone": "Price per pack (₪)",
+    "packSize": "Units in the pack",
+    "searchExisting": "Find the existing product",
+    "searchPlaceholder": "Name or barcode…",
+    "searching": "Searching…",
+    "noResults": "No products found.",
+    "selected": "Selected: {{name}}",
+    "unitsPerScan": "Units in the pack",
+    "label": "Label (optional)",
+    "labelPlaceholder": "e.g. 6-pack",
+    "submit": "Save product",
+    "submitLink": "Link the pack",
+    "submitting": "Saving…",
+    "cancel": "Cancel",
+    "errors": {
+      "barcode": "Enter a barcode.",
+      "name": "Enter a product name.",
+      "price": "Invalid price. For example 35.90",
+      "packSize": "A pack must hold at least 2 units.",
+      "product": "Choose an existing product.",
+      "unitsPerScan": "Units in the pack must be between 2 and 1000.",
+      "unit": "Choose a unit of measure."
+    }
+  },
+  "dataTable": {
+    "search": "Search the table",
+    "empty": "No data to show.",
+    "noMatches": "Nothing matches your search.",
+    "loading": "Loading data…",
+    "sortAscending": "Sort ascending",
+    "sortDescending": "Sort descending",
+    "rows": "{{count}} rows"
+  },
+  "unitPicker": {
+    "legend": "Unit of measure",
+    "hint": "What is this product counted in? Pick one. It is printed in the \"Unit\" column of the count notebook.",
+    "preset": {
+      "unit": "Unit",
+      "pack": "Pack",
+      "carton": "Carton"
+    },
+    "suggested": "Suggested",
+    "other": "Other",
+    "otherLabel": "Other unit",
+    "otherPlaceholder": "e.g. kg, bag"
+  }
+}

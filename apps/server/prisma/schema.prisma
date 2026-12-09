@@ -1,0 +1,296 @@
+// StockCounter data model (see docs/ARCHITECTURE.md -> Data model).
+// - Money is INTEGER AGOROT (35.90 ILS = 3590).
+// - Enum-like fields are String columns validated by the shared zod enums.
+// - The audit-immutability triggers and the "one ACTIVE CountSession" partial unique
+//   index live in the raw-SQL migration `*_integrity_triggers` (Prisma cannot express them).
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  // NOT "ts": tsc-emitted JS would import ./internal/class.ts and crash with ERR_MODULE_NOT_FOUND.
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String    @id @default(cuid())
+  /// unique, always stored lowercase
+  username     String    @unique
+  displayName  String
+  passwordHash String
+  /// ADMIN (only role for now)
+  role         String    @default("ADMIN")
+  isActive     Boolean   @default(true)
+  /// he | en
+  locale       String    @default("he")
+  /// light | dark | system
+  theme        String    @default("system")
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime?
+
+  authSessions    AuthSession[]
+  countSessions   CountSession[] @relation("CountSessionCreatedBy")
+  productsCreated Product[]      @relation("ProductCreatedBy")
+  productsUpdated Product[]      @relation("ProductUpdatedBy")
+  auditEvents     AuditEvent[]
+}
+
+/// A login (device) session. `id` = sha256(token); the cookie holds the raw token.
+model AuthSession {
+  id         String    @id
+  userId     String
+  ip         String?
+  userAgent  String?
+  deviceId   String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([userId, revokedAt])
+}
+
+/// An inventory session ("Inventory Session" in the UI). A login session is an AuthSession.
+model CountSession {
+  id           String    @id @default(cuid())
+  name         String
+  /// ACTIVE | COMPLETED | ARCHIVED  (partial unique index: at most one ACTIVE row)
+  status       String    @default("ACTIVE")
+  createdById  String
+  createdAt    DateTime  @default(now())
+  startedAt    DateTime  @default(now())
+  endedAt      DateTime?
+  copiedFromId String?
+  /// Set = the session is in the trash (soft delete): hidden everywhere except the full audit log; restorable.
+  deletedAt    DateTime?
+  /// who moved it to the trash (a plain column on purpose: the audit event is the record)
+  deletedById  String?
+
+  createdBy  User           @relation("CountSessionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  copiedFrom CountSession?  @relation("CountSessionCopy", fields: [copiedFromId], references: [id], onDelete: Restrict)
+  copies     CountSession[] @relation("CountSessionCopy")
+
+  products        Product[]
+  productBarcodes ProductBarcode[]
+  auditEvents     AuditEvent[]
+  importBatches   ImportBatch[]
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Product {
+  id             String @id @default(cuid())
+  countSessionId String
+  primaryBarcode String
+  name           String
+  /// integer agorot per unit
+  unitPriceAgorot Int   @default(0)
+  quantity       Int    @default(0)
+  /// UNIT | PACK
+  kind           String @default("UNIT")
+  /// units in a standalone PACK product (informational)
+  packSize       Int?
+  /// unit of measure for the printable count notebook (יחידה / מארז / קרטון or free text); null = not chosen yet
+  unitLabel      String?
+  /// optimistic-concurrency counter, bumped by every mutation
+  version        Int    @default(0)
+  /// SCAN | MANUAL | IMPORT | COPY
+  source         String @default("MANUAL")
+  createdAt      DateTime @default(now())
+  createdById    String
+  updatedAt      DateTime @default(now())
+  updatedById    String
+
+  countSession CountSession     @relation(fields: [countSessionId], references: [id], onDelete: Restrict)
+  createdBy    User             @relation("ProductCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy    User             @relation("ProductUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  barcodes     ProductBarcode[]
+  auditEvents  AuditEvent[]
+
+  @@unique([countSessionId, primaryBarcode])
+  @@index([countSessionId, name])
+  @@index([countSessionId, updatedAt])
+}
+
+/// Maps a scannable barcode to (product, multiplier). One unique index guarantees each
+/// barcode resolves to exactly one product and multiplier inside a session.
+model ProductBarcode {
+  id             String  @id @default(cuid())
+  countSessionId String
+  productId      String
+  barcode        String
+  /// 1 = the product's own barcode, N>1 = a linked pack adding N units per scan
+  unitsPerScan   Int     @default(1)
+  /// e.g. "6-pack"
+  label          String?
+
+  countSession CountSession @relation(fields: [countSessionId], references: [id], onDelete: Restrict)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([countSessionId, barcode])
+  @@index([productId])
+}
+
+/// APPEND-ONLY. SQLite triggers abort every UPDATE and DELETE; there are no update/delete endpoints.
+model AuditEvent {
+  id          String   @id @default(cuid())
+  /// shared by every row written by one operation
+  operationId String
+  createdAt   DateTime @default(now())
+  userId      String
+  /// snapshots (the user may be renamed later)
+  username    String
+  displayName String
+  countSessionId String?
+  productId   String?
+  barcode     String?
+  /// one of the frozen AuditAction values
+  action      String
+  /// CAMERA | MANUAL | IMPORT | COPY | AI | SYSTEM
+  method      String?
+  /// JSON text
+  prevValue   String?
+  /// JSON text
+  newValue    String?
+  qtyBefore   Int?
+  qtyDelta    Int?
+  qtyAfter    Int?
+  unitsPerScan Int?
+  priceBeforeAgorot Int?
+  priceAfterAgorot  Int?
+  reason      String?
+  authSessionId String?
+  deviceId    String?
+  ip          String?
+  /// JSON text
+  meta        String?
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  countSession CountSession? @relation(fields: [countSessionId], references: [id], onDelete: Restrict)
+  product      Product?      @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([countSessionId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@index([barcode])
+  @@index([productId])
+  @@index([operationId])
+}
+
+/// Idempotency: a double tap or retry with the same clientOpId returns the first result.
+model ProcessedOperation {
+  clientOpId   String   @id
+  userId       String
+  /// JSON text: { status, body } of the first successful response
+  responseJson String
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Excel import: preview and commit state (owned by Wave D).
+model ImportBatch {
+  id             String    @id @default(cuid())
+  countSessionId String
+  userId         String
+  fileName       String
+  /// PREVIEW | COMMITTED | CANCELLED
+  status         String    @default("PREVIEW")
+  /// JSON text: parsed rows with per-row status
+  rowsJson       String
+  /// JSON text: counts and chosen duplicate handling
+  summaryJson    String?
+  createdAt      DateTime  @default(now())
+  committedAt    DateTime?
+
+  countSession CountSession @relation(fields: [countSessionId], references: [id], onDelete: Restrict)
+
+  @@index([countSessionId, createdAt])
+  @@index([status])
+}
+
+/// Database backups (owned by Wave D).
+model BackupRecord {
+  id          String   @id @default(cuid())
+  /// file name inside DATA_DIR/backups
+  file        String   @unique
+  sizeBytes   Int
+  /// AUTO | MANUAL | PRE_RESTORE
+  kind        String
+  integrityOk Boolean?
+  createdAt   DateTime @default(now())
+  createdById String?
+  note        String?
+
+  @@index([createdAt])
+  @@index([kind, createdAt])
+}
+
+/// Key/value settings (JSON text). Keys and defaults: packages/shared/src/settings.ts.
+model AppSetting {
+  key         String   @id
+  /// JSON text
+  value       String
+  updatedAt   DateTime @default(now())
+  updatedById String?
+}
+
+/// Local barcode REFERENCE data (owner-approved amendment 2026-12-07). NOT inventory: counted products
+/// still live only in a CountSession. Filled from the Israeli price-transparency files, the Open * Facts
+/// catalogues (food, products, beauty, pet food), the BarcodeOfIsrael community export, the team's own products
+/// (LOCAL) and (later) GS1. WizStore and UPCitemdb results are NEVER stored here: they are live-only.
+/// The `gtin` is normalized with `normalizeGtin` from @stockcounter/shared (13 digits, or 14 with an indicator digit).
+/// In production these tables live in their own database file (`<name>-reference.db`, see `config.referenceDatabaseUrl`):
+/// they are large, rebuildable from their sources and therefore not part of the 2-hourly backups.
+model BarcodeReference {
+  /// The SQLite rowid (the migration declares it without AUTOINCREMENT on purpose).
+  seq               Int       @id @default(autoincrement())
+  gtin              String
+  /// one of STORED_REFERENCE_SOURCES (packages/shared/src/reference.ts)
+  source            String
+  nameHe            String?
+  nameEn            String?
+  brand             String?
+  manufacturer      String?
+  /// e.g. "500 ml", "6 x 330 ml"
+  sizeText          String?
+  /// a HINT only (e.g. a chain's shelf price); the unit-price field of an inventory product is never prefilled from it
+  retailPriceAgorot Int?
+  chainName         String?
+  /// when the SOURCE says the record was last updated (not stored for the world catalogues)
+  sourceUpdatedAt   DateTime?
+  importedAt        DateTime  @default(now())
+  /// Normalized search text (Hebrew/English names, brand, size: niqqud/quotes stripped, final letters folded, units
+  /// normalized) computed by the importers. Never shown to users. Triggers keep two FTS5 indexes in step
+  /// (migration 20261208120000_reference_scale): `BarcodeReferenceFts` for the everyday sources and
+  /// `BarcodeReferenceFtsWorld` for the `OPEN_*` catalogues.
+  searchText        String?
+
+  @@unique([gtin, source])
+  @@index([source])
+}
+
+/// Sync status of one stored reference source (id = the source key, e.g. OPEN_FOOD_FACTS).
+/// The owner's on/off switch is the AppSetting `reference.<source>.enabled`; `enabled` here mirrors it as of the last sync.
+model ReferenceSource {
+  id             String    @id
+  enabled        Boolean   @default(false)
+  lastSyncAt     DateTime?
+  /// OK | ERROR | RUNNING
+  lastSyncStatus String?
+  lastError      String?
+  itemCount      Int       @default(0)
+  /// JSON text: source-specific metadata (file names, dump date, attribution text, ...)
+  metaJson       String?
+}

@@ -1,0 +1,78 @@
+{
+  "appName": "Stock Counter",
+  "loading": "Loading…",
+  "retry": "Try again",
+  "cancel": "Cancel",
+  "close": "Close",
+  "save": "Save",
+  "confirm": "Confirm",
+  "search": "Search",
+  "more": "More",
+  "back": "Back",
+  "yes": "Yes",
+  "no": "No",
+  "comingSoon": "This screen will be built in the next phase of the project.",
+  "nav": {
+    "main": "Main navigation",
+    "mobile": "Bottom navigation"
+  },
+  "language": {
+    "label": "Language",
+    "he": "עברית",
+    "en": "English",
+    "switchTo": "Switch to Hebrew"
+  },
+  "theme": {
+    "label": "Appearance",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "Follow device",
+    "toggle": "Toggle light and dark mode"
+  },
+  "session": {
+    "active": "Active session",
+    "none": "No active session"
+  },
+  "connection": {
+    "connected": "Live updates connected",
+    "connecting": "Connecting…",
+    "disconnected": "Live updates offline"
+  },
+  "user": {
+    "signedInAs": "Signed in as",
+    "logout": "Sign out"
+  },
+  "forbidden": {
+    "title": "Not allowed",
+    "description": "This screen is for administrators only."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The address you asked for does not exist.",
+    "home": "Back to the dashboard"
+  },
+  "errors": {
+    "BAD_REQUEST": "The request is not valid.",
+    "VALIDATION_ERROR": "Some fields are not valid.",
+    "UNAUTHENTICATED": "Your login expired. Please sign in again.",
+    "INVALID_CREDENTIALS": "Wrong username or password.",
+    "ACCOUNT_DISABLED": "This account is disabled.",
+    "FORBIDDEN": "You are not allowed to do this.",
+    "NOT_FOUND": "Item not found.",
+    "CONFLICT": "The action conflicts with the current state.",
+    "VERSION_CONFLICT": "Someone else changed this item in the meantime.",
+    "DUPLICATE_BARCODE": "This barcode already exists in the session.",
+    "SESSION_NOT_ACTIVE": "Data can only be changed in the active session.",
+    "ACTIVE_SESSION_EXISTS": "There is already an active session. Complete it first.",
+    "IDEMPOTENCY_CONFLICT": "This action was already performed differently.",
+    "NEGATIVE_QUANTITY": "The quantity cannot be negative.",
+    "UNPROCESSABLE": "The action cannot be performed.",
+    "PAYLOAD_TOO_LARGE": "The file is too large.",
+    "RATE_LIMITED": "Too many attempts. Try again in a few minutes.",
+    "MAINTENANCE": "The system is in maintenance mode. Try again shortly.",
+    "NOT_IMPLEMENTED": "This action is not available yet.",
+    "INTERNAL": "A server error occurred.",
+    "NETWORK": "Cannot reach the server. Check your network and try again.",
+    "UNKNOWN": "An unexpected error occurred."
+  }
+}

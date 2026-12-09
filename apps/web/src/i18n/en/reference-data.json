@@ -1,0 +1,121 @@
+{
+  "title": "Reference data",
+  "description": "A local barcode database that suggests names and shelf prices as hints only. It works offline and updates by hand or automatically.",
+  "totalItems": "{{count, number}} items in the local database",
+  "updateAll": "Update all",
+  "updateNow": "Update now",
+  "updating": "Updating…",
+  "syncStarted": "The update started in the background. You can keep working.",
+  "syncNothing": "No source is switched on and ready to update.",
+  "loadError": "Could not load the reference data status.",
+  "retry": "Try again",
+  "sources": {
+    "heading": "Sources kept on this computer",
+    "intro": "Switching a source on or off affects the suggestions and the automatic updates (at night and in the morning). A source that is off is not used for suggestions.",
+    "enabled": "On",
+    "lastSync": "Last update",
+    "items": "Items",
+    "never": "Not updated yet",
+    "lastError": "Last error",
+    "details": "Details of the last update",
+    "status": {
+      "OK": "OK",
+      "ERROR": "Error",
+      "RUNNING": "Updating",
+      "QUEUED": "Waiting in line",
+      "NEVER": "Not updated yet",
+      "NOT_CONFIGURED": "Not configured"
+    },
+    "phase": {
+      "QUEUED": "Waiting in line",
+      "LISTING": "Finding files",
+      "DOWNLOADING": "Downloading",
+      "IMPORTING": "Importing",
+      "FINALIZING": "Finishing"
+    },
+    "written": "{{count, number}} written",
+    "LOCAL": {
+      "name": "Learned from your team",
+      "description": "Names your team gave to products with new barcodes. Suggested first in every later count, without a price."
+    },
+    "PRICE_FILE": {
+      "name": "Price transparency files",
+      "description": "Names, barcodes and shelf prices published by many supermarket and pharmacy chains. The price is only a hint."
+    },
+    "OPEN_FOOD_FACTS": {
+      "name": "Open Food Facts",
+      "description": "An open food database (ODbL) with products from all over the world. The file is large, so it updates weekly."
+    },
+    "OPEN_PRODUCTS_FACTS": {
+      "name": "Open Products Facts",
+      "description": "An open database of everyday goods that are not food, such as electronics and household items (ODbL). Updates weekly."
+    },
+    "OPEN_BEAUTY_FACTS": {
+      "name": "Open Beauty Facts",
+      "description": "An open database of cosmetics and toiletries (ODbL). Updates weekly."
+    },
+    "OPEN_PET_FOOD_FACTS": {
+      "name": "Open Pet Food Facts",
+      "description": "An open database of pet food (ODbL). Updates weekly."
+    },
+    "BARCODE_OF_ISRAEL": {
+      "name": "BarcodeOfIsrael - community export",
+      "description": "The site's open community layer (ODbL), mostly a copy of Open Food Facts. Off by default."
+    },
+    "GS1": {
+      "name": "GS1 Israel",
+      "description": "A slot for a future connection. Not configured until there is access to the service."
+    }
+  },
+  "live": {
+    "heading": "Live lookup (only online, only when the local database does not know the barcode)",
+    "boi": {
+      "name": "BarcodeOfIsrael - live check",
+      "description": "At most one request per second, waits up to 5 seconds."
+    },
+    "wizstore": {
+      "name": "WizStore - live check",
+      "description": "Needs a personal key on the server. Answers are kept in memory for 24 hours at most and never stored in the database."
+    },
+    "upcitemdb": {
+      "name": "UPCitemdb - live check",
+      "description": "For electronics and other general goods. A free trial service (at most 100 lookups a day). Answers are kept in memory only and never stored."
+    },
+    "keyConfigured": "Key configured",
+    "keyMissing": "No key (WIZSTORE_API_KEY)",
+    "budget": "Daily budget",
+    "budgetUsed": "{{used}} of {{limit}} calls used today",
+    "saveBudget": "Save budget"
+  },
+  "test": {
+    "heading": "Test the lookup",
+    "barcodeLabel": "Barcode",
+    "barcodePlaceholder": "e.g. 7290000066318",
+    "lookup": "Look up barcode",
+    "nameLabel": "Product name",
+    "namePlaceholder": "e.g. Bamba Osem",
+    "search": "Search by name",
+    "noHits": "No suggestions found.",
+    "invalidBarcode": "This barcode is not valid (check the check digit).",
+    "tooShort": "Type at least two characters.",
+    "resultsFor": "Results for {{query}}",
+    "live": "live",
+    "local": "local",
+    "priceHint": "Shelf price (hint only)",
+    "brand": "Brand",
+    "size": "Size"
+  },
+  "attribution": {
+    "heading": "Sources and licences",
+    "intro": "Data is shown with its source. A shelf price is only a hint and is never the inventory price.",
+    "off": "Open Food Facts data is available under the ODbL 1.0 licence. © Open Food Facts contributors.",
+    "boi": "BarcodeOfIsrael: the community data is under ODbL 1.0 and its images under CC BY-SA 3.0.",
+    "wizstore": "Source: WizStore",
+    "wizstoreNote": "WizStore answers are kept in memory for 24 hours at most and are not stored in the local database.",
+    "priceFile": "Price transparency files that the supermarket chains publish under Israel's food competition law.",
+    "openFacts": "Open Products Facts, Open Beauty Facts and Open Pet Food Facts data is available under the ODbL 1.0 licence. © their contributors.",
+    "upcitemdb": "Source: UPCitemdb",
+    "upcitemdbNote": "UPCitemdb answers are kept in memory only and are not stored in the local database.",
+    "license": "Licence"
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "title": "Excel Import/Export",
+  "description": "Load products from an Excel file and export the count data.",
+  "tabs": {
+    "label": "Import and export",
+    "import": "Import",
+    "export": "Export"
+  },
+  "import": {
+    "heading": "Import products from Excel",
+    "intro": "Upload an .xlsx file. You see a preview of every row first, and nothing is saved until you confirm.",
+    "noSession": "There is no active inventory session. Start one on the Sessions page, then come back.",
+    "intoSession": "The import goes into the active session: {{name}}",
+    "chooseFile": "Choose an Excel file",
+    "fileHint": "Up to {{rows}} rows and {{mb}} MB. Column headers can be in Hebrew or English.",
+    "requiredColumns": "Required columns: Barcode, Product Name, Unit Price, Quantity.",
+    "optionalColumns": "Optional: Pack Barcode and Units per Pack (for example a 6-pack): scanning the pack barcode adds that many units.",
+    "templateHeading": "No file yet? Download a template with instructions",
+    "templateHe": "Hebrew template",
+    "templateEn": "English template",
+    "uploading": "Reading and checking the file…",
+    "cancel": "Cancel the import",
+    "preview": {
+      "heading": "Preview",
+      "fileInfo": "{{file}} → {{session}}",
+      "expires": "This preview is valid until {{time}}",
+      "ignored": "Columns that were not recognised and are ignored: {{names}}",
+      "withPack": "{{count}} rows with a pack barcode",
+      "search": "Search by barcode or name",
+      "empty": "No rows match this filter.",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{pages}}"
+    },
+    "filters": {
+      "all": "All",
+      "valid": "Valid",
+      "invalid": "Invalid",
+      "duplicate": "Duplicates in file",
+      "exists": "Already in session"
+    },
+    "status": {
+      "VALID": "Valid",
+      "INVALID": "Invalid",
+      "DUPLICATE_IN_FILE": "Duplicate in file",
+      "EXISTS": "Exists"
+    },
+    "columns": {
+      "row": "Row",
+      "status": "Status",
+      "barcode": "Barcode",
+      "name": "Name",
+      "price": "Price",
+      "quantity": "Quantity",
+      "pack": "Pack",
+      "notes": "Notes",
+      "action": "Action"
+    },
+    "existing": {
+      "heading": "Products that already exist in the session",
+      "explain": "The default is to skip: no existing product changes unless you choose. Pick one action for all existing products here, or change a single row in the table.",
+      "defaultLabel": "What to do with existing products",
+      "useDefault": "Default ({{action}})",
+      "now": "In the session now: {{name}} · {{price}} · quantity {{quantity}}",
+      "packLink": "Pack of {{units}} · {{barcode}}"
+    },
+    "actions": {
+      "SKIP": "Skip (change nothing)",
+      "UPDATE_NAME_PRICE": "Update name and price",
+      "REPLACE_QUANTITY": "Replace the quantity",
+      "ADD_QUANTITY": "Add to the quantity"
+    },
+    "commit": {
+      "summary": "{{create}} new products will be created, {{change}} existing products will change, and the rest are skipped.",
+      "button": "Confirm and import",
+      "working": "Saving…",
+      "confirmTitle": "Change existing products?",
+      "confirmBody": "{{count}} existing products will change as you chose. Every change is recorded in the activity log.",
+      "confirmYes": "Yes, import",
+      "chooseAction": "To continue, choose what to do with the existing products (the default is to skip them).",
+      "nothing": "No rows can be imported: fix the file and upload it again."
+    },
+    "done": {
+      "heading": "Import finished",
+      "created": "{{count}} new products created",
+      "updated": "{{count}} existing products updated",
+      "nameAndPrice": "Name and price updated: {{count}}",
+      "replaced": "Quantity replaced: {{count}}",
+      "added": "Quantity added: {{count}}",
+      "skippedExisting": "Existing products left unchanged: {{count}}",
+      "skippedInvalid": "Invalid rows skipped: {{count}}",
+      "skippedDuplicates": "Duplicates in the file skipped: {{count}}",
+      "packLinks": "Pack barcodes added: {{count}}",
+      "conflictsHeading": "Rows that were not applied because the inventory changed after the preview",
+      "conflictsHint": "Nothing was overwritten. Upload the file again to choose once more.",
+      "again": "Import another file",
+      "toProducts": "Go to products"
+    },
+    "conflict": {
+      "CHANGED_SINCE_PREVIEW": "The product changed meanwhile",
+      "EXISTS_NOW": "The product was created meanwhile",
+      "QUANTITY_LIMIT": "Over the maximum quantity",
+      "PACK_BARCODE_TAKEN_NOW": "The pack barcode was taken meanwhile"
+    },
+    "reasons": {
+      "MISSING_BARCODE": "Barcode is missing",
+      "INVALID_BARCODE": "Invalid barcode: {{value}}",
+      "MISSING_NAME": "Product name is missing",
+      "NAME_TOO_LONG": "The name is too long ({{length}} characters, the limit is {{max}})",
+      "MISSING_PRICE": "Price is missing",
+      "INVALID_PRICE": "Invalid price: {{value}} (a ₪ amount with at most 2 decimals)",
+      "MISSING_QUANTITY": "Quantity is missing",
+      "INVALID_QUANTITY": "Invalid quantity: {{value}} (a whole number, 0 or more)",
+      "QUANTITY_TOO_LARGE": "The quantity {{value}} is above the maximum ({{max}})",
+      "INVALID_PACK_BARCODE": "Invalid pack barcode: {{value}}",
+      "INVALID_UNITS_PER_PACK": "Invalid units per pack: {{value}} (a whole number from 2 to {{max}})",
+      "PACK_INCOMPLETE": "Pack barcode and units per pack must be given together",
+      "PACK_SAME_AS_BARCODE": "The pack barcode is the same as the product barcode",
+      "PACK_BARCODE_TAKEN": "The pack barcode already belongs to \"{{name}}\" in this session",
+      "BARCODE_IS_PACK_LINK": "This barcode is already linked as a pack of {{units}} units of \"{{name}}\"",
+      "BARCODE_CONFLICT_IN_FILE": "The barcode clashes with row {{row}} of the file",
+      "DUPLICATE_IN_FILE": "The same barcode is already in row {{row}}",
+      "LEADING_ZEROS_RESTORED": "Excel removed a leading zero: {{from}} was read as {{to}}",
+      "PACK_LINK_ALREADY_EXISTS": "The pack barcode is already linked to the product"
+    },
+    "errors": {
+      "INVALID_FILE": "The file is not a valid Excel workbook (.xlsx).",
+      "NO_FILE": "No file was chosen.",
+      "NO_HEADER": "No header row with the required columns was found.",
+      "MISSING_COLUMNS": "Required columns are missing: {{missing}}.",
+      "NO_ROWS": "The file has headers but no data rows.",
+      "TOO_MANY_ROWS": "The file has more than {{max}} rows.",
+      "BAD_UPLOAD": "The upload was not accepted.",
+      "EXPIRED": "The preview expired or was not found. Upload the file again."
+    },
+    "columnNames": {
+      "barcode": "Barcode",
+      "name": "Product Name",
+      "unitPrice": "Unit Price",
+      "quantity": "Quantity",
+      "packBarcode": "Pack Barcode",
+      "unitsPerPack": "Units per Pack"
+    }
+  },
+  "export": {
+    "heading": "Export to Excel",
+    "intro": "One file with four sheets. You can export any session, active or historical.",
+    "session": "Session",
+    "sessionOption": "{{name}} · {{status}} · {{date}}",
+    "noSessions": "There are no sessions to export yet.",
+    "language": "Language of the sheets",
+    "langHe": "Hebrew (right-to-left sheets)",
+    "langEn": "English",
+    "sheetsHeading": "What is in the file",
+    "sheets": {
+      "inventory": "Inventory: barcode, name, price, quantity, value, who changed it last and when",
+      "activity": "Activity Log: every event of the session in order",
+      "summary": "Summary: products, units, value, scans, users and the session details",
+      "users": "User Analytics: scans, products handled, units added and removed, corrections and more (administrators)"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "COMPLETED": "Completed",
+      "ARCHIVED": "Archived"
+    },
+    "download": "Download Excel file",
+    "preparing": "Preparing the file…",
+    "done": "Downloaded: {{name}}",
+    "notebook": {
+      "heading": "Printable count notebook (template)",
+      "intro": "The count is written into your own template (ספירת מלאי 2026) without changing anything in it: 35 rows per sheet, one more sheet for every 35 rows. Price without VAT and Notes stay empty.",
+      "download": "Download the printable notebook",
+      "preparing": "Preparing the notebook…",
+      "done": "Notebook downloaded: {{name}}"
+    }
+  }
+}

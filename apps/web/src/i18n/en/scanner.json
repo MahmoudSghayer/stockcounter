@@ -1,0 +1,139 @@
+{
+  "title": "Barcode Scanner",
+  "short": "Scan",
+  "description": "Scan product barcodes (live camera or a Bluetooth barcode scanner) and count quickly.",
+  "noSession": {
+    "title": "No active count",
+    "body": "Scanning needs an active inventory session. Open one on the Sessions screen, or ask an admin to.",
+    "open": "Go to Sessions"
+  },
+  "camera": {
+    "start": "Start camera",
+    "starting": "Starting the camera…",
+    "hint": "Point the camera at a barcode",
+    "working": "Checking the barcode…",
+    "torchOn": "Turn flashlight off",
+    "torchOff": "Turn flashlight on",
+    "switch": "Switch camera",
+    "viewfinder": "Camera view for scanning a barcode",
+    "retry": "Try again"
+  },
+  "manual": {
+    "label": "Barcode",
+    "placeholder": "e.g. 7290000000000",
+    "submit": "Look up",
+    "required": "Type a barcode",
+    "keyboardText": "Letters (ABC)",
+    "keyboardNumeric": "Digits (123)",
+    "checkDigit": "The barcode's check digit does not match, so there may be a typo. If this is a shop-internal code you can continue.",
+    "useAnyway": "Use it anyway"
+  },
+  "scan": {
+    "failed": "The scan did not work. Try again.",
+    "applied": "{{name}}: now {{count}} units",
+    "addedFlash": "+{{delta}} · {{name}} · total {{count}}",
+    "noSession": "There is no active count, so the scan was not saved."
+  },
+  "errors": {
+    "manualInstead": "Meanwhile you can keep going by typing the barcode.",
+    "insecure": {
+      "title": "No live camera on this address",
+      "body": "The browser does not open a live camera on a plain http address. Use a Bluetooth barcode scanner, or type the barcode."
+    },
+    "denied": {
+      "title": "The camera is not allowed",
+      "body": "The browser was not given permission to use the camera. Allow it, then try again.",
+      "android": "Android (Chrome): tap the lock or settings icon next to the address → Permissions → Camera → Allow. Or: Settings → Apps → Chrome → Permissions → Camera.",
+      "iphone": "iPhone (Safari): Settings → Safari → Camera → Ask or Allow. Or on the page: tap aA → Website Settings → Camera → Allow."
+    },
+    "no-camera": {
+      "title": "No camera found",
+      "body": "This device has no camera available, or it is switched off in the settings. Check that the camera works in the camera app, then try again."
+    },
+    "busy": {
+      "title": "The camera is in use",
+      "body": "Another app or tab is using the camera right now. Close it (for example WhatsApp, the camera app or another browser tab) and try again."
+    },
+    "unsupported": {
+      "title": "This browser cannot use the camera",
+      "body": "This browser does not allow camera access. Use an up-to-date Chrome (Android) or Safari (iPhone)."
+    },
+    "unknown": {
+      "title": "The camera could not be started",
+      "body": "Something went wrong starting the camera. Try again, and if it keeps happening close the browser and open it again."
+    }
+  },
+  "unknown": {
+    "title": "New product",
+    "barcodeLabel": "Barcode",
+    "notFound": "This barcode is not in the current count yet.",
+    "manual": "Enter the details by hand",
+    "cancel": "Cancel",
+    "enriched": "Added from the reference data: {{details}}",
+    "duplicate": "Someone just added this product. Opening it.",
+    "history": {
+      "title": "From earlier counts",
+      "from": "{{session}} · {{date}}",
+      "price": "Earlier price: {{price}}",
+      "use": "Use these details",
+      "packNote": "This used to be a pack barcode of {{units}} units ({{label}}) of \"{{name}}\".",
+      "linkExisting": "Link as a pack of \"{{name}}\" (×{{units}})",
+      "packKind": "Pack of {{count}}"
+    },
+    "reference": {
+      "title": "Suggestions from reference data",
+      "use": "Use this name",
+      "retailHint": "Shelf price (a hint only): {{price}}",
+      "chain": "at {{chain}}",
+      "timeout": "Searching the online sources took too long; you can go on without it.",
+      "error": "The reference search did not work."
+    },
+    "photo": {
+      "title": "Recognise from a photo",
+      "hint": "Point the camera at the front of the package and tap the button: the app suggests a name. The picture is not stored.",
+      "take": "Photograph the product",
+      "retake": "Photograph again",
+      "reading": "Reading the package…",
+      "unavailable": "Photo recognition is not available right now. You can type the product name.",
+      "uploadFailed": "The photo could not be processed. Try again or type the name.",
+      "warming": "Photo recognition is warming up (the first time takes a few minutes). You can type the product name meanwhile.",
+      "capture": "Take product photo",
+      "cancel": "Back",
+      "viewfinder": "Camera view for photographing the product"
+    },
+    "ai": {
+      "high": "The app's suggestion. You can edit it.",
+      "low": "The app is not sure. Confirm or correct the name.",
+      "fail": {
+        "UNAVAILABLE": "Photo recognition is not available right now. Type the name.",
+        "MODEL_MISSING": "The recognition model is not installed. Type the name.",
+        "TIMEOUT": "Recognition took too long. Type the name.",
+        "INVALID_RESPONSE": "Recognition gave an invalid answer. Type the name.",
+        "LOW_QUALITY": "The product could not be recognised from the photo. Type the name.",
+        "DISABLED": "Photo recognition is switched off. Type the name.",
+        "WARMING_UP": "Photo recognition is still warming up. Try again in a minute, or type the name."
+      }
+    }
+  },
+  "flag": {
+    "title": "Enable live scanning (1-minute setup)",
+    "intro": "Chrome blocks the live camera on a plain http address. You can allow this one address once; after that scanning is live and continuous. No certificate is needed.",
+    "originLabel": "1. Copy this address",
+    "flagLabel": "2. In Chrome, open this page (type or paste it in the address bar)",
+    "copy": "Copy",
+    "copied": "Copied",
+    "selected": "Selected: press and hold, then tap Copy",
+    "step3": "3. Paste the address into the box on that page and set it to Enabled",
+    "step4": "4. Tap Relaunch, then open the app again: live scanning starts by itself.",
+    "footnote": "Without this, typing the barcode keeps working."
+  },
+  "gun": {
+    "title": "Scan a barcode",
+    "titleManual": "Type a barcode",
+    "placeholder": "Scan or type a barcode",
+    "ready": "Scanner ready",
+    "busy": "Counting…",
+    "typeManually": "Type manually",
+    "backToScanner": "Scanner mode"
+  }
+}

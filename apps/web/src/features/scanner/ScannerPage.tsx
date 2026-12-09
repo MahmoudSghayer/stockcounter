@@ -1,0 +1,274 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { isPlausibleScan, isValidGtin } from '@stockcounter/shared';
+import type { ProductDto, ScanFormat, ScanMethod, ScanUnknownResponse } from '@stockcounter/shared';
+import { isApiError } from '../../api/client';
+import { newClientOpId } from '../../api/deviceId';
+import { qk } from '../../api/queryKeys';
+import { useActiveSession } from '../../api/sessions';
+import { useErrorMessage } from '../../api/useErrorMessage';
+import { QuantityActionSheet } from '../../components/QuantityActionSheet';
+import { Spinner } from '../../components/Spinner';
+import { Button } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
+import { cn } from '../../components/ui/cn';
+import { scanApi } from './api';
+import { AndroidFlagCard } from './AndroidFlagCard';
+import { CameraErrorPanel } from './CameraErrorPanel';
+import type { DetectedCode } from './detector';
+import { beep, unlockAudio, vibrate } from './feedback';
+import { ScanField } from './ScanField';
+import type { ScanSource } from './ScanField';
+import { canUseLiveCamera, isAndroidChrome } from './platform';
+import { ScanGate } from './scanGate';
+import { UnknownProductSheet } from './UnknownProductSheet';
+import { useCamera } from './useCamera';
+import { useScanLoop } from './useScanLoop';
+
+interface FoundState {
+  product: ProductDto;
+  barcode: string;
+  method: ScanMethod;
+}
+
+/**
+ * The scanner: a barcode scanner, not a camera app. The phone's own camera app is never opened.
+ *  - LIVE: where the page is a secure context (https, localhost, or an origin Android Chrome was told to trust) a large
+ *    rear-camera preview reads continuously. Reading PAUSES while a sheet is open or a request runs; the same code is
+ *    ignored for 2.5 s.
+ *  - PLAIN HTTP: browsers refuse a live camera there. The page says so ("Live scanning needs the secure address; ask your
+ *    admin"), keeps the Android Chrome set-up card, and offers manual barcode entry.
+ * A read gives feedback at once (beep, vibration, green flash), asks the server, then opens the quantity sheet (known
+ * product) or the unknown-product flow. Manual entry is always there.
+ */
+export default function ScannerPage() {
+  const { t } = useTranslation('scanner');
+  const errorMessage = useErrorMessage();
+  const queryClient = useQueryClient();
+  const { data: session, isPending: sessionPending } = useActiveSession();
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [gate] = useState(() => new ScanGate());
+  const busy = useRef(false);
+  const lastCode = useRef<string | null>(null);
+
+  const live = canUseLiveCamera({ isSecureContext: window.isSecureContext, hasGetUserMedia: typeof navigator.mediaDevices?.getUserMedia === 'function' });
+  const camera = useCamera(videoRef, Boolean(session) && live);
+  const [working, setWorking] = useState(false);
+  const [found, setFound] = useState<FoundState | null>(null);
+  const [unknown, setUnknown] = useState<{ scan: ScanUnknownResponse; method: ScanMethod } | null>(null);
+  const [flash, setFlash] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+
+  const sheetOpen = found !== null || unknown !== null;
+
+  // The success flash ("+1 · Beer · total 13") is short: it clears itself, and the scanner is simply ready for the next label.
+  useEffect(() => {
+    if (message?.tone !== 'ok') return undefined;
+    const timer = window.setTimeout(() => setMessage(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
+  const resolveScan = useCallback(
+    async (barcode: string, method: ScanMethod, format?: ScanFormat): Promise<void> => {
+      busy.current = true;
+      setWorking(true);
+      setMessage(null);
+      try {
+        const result = await scanApi.scan({ clientOpId: newClientOpId(), barcode, method, ...(format ? { format } : {}) });
+        lastCode.current = barcode;
+        if (result.status === 'FOUND') setFound({ product: result.product, barcode: result.matchedBarcode, method });
+        else setUnknown({ scan: result, method });
+      } catch (err) {
+        gate.forget(barcode); // let the person try the same label again at once
+        beep('error');
+        if (isApiError(err, 'SESSION_NOT_ACTIVE')) {
+          setMessage({ tone: 'error', text: t('scan.noSession') });
+          void queryClient.invalidateQueries({ queryKey: qk.sessions.active });
+        } else {
+          setMessage({ tone: 'error', text: isApiError(err) && err.code !== 'UNKNOWN' ? errorMessage(err) : t('scan.failed') });
+        }
+      } finally {
+        busy.current = false;
+        setWorking(false);
+      }
+    },
+    [errorMessage, gate, queryClient, t],
+  );
+
+  const readFeedback = useCallback((): void => {
+    beep('ok');
+    vibrate(60);
+    setFlash(true);
+    window.setTimeout(() => setFlash(false), 320);
+  }, []);
+
+  const onCodes = useCallback(
+    (codes: DetectedCode[]): void => {
+      if (busy.current) return;
+      for (const code of codes) {
+        // A read EAN/UPC with a wrong check digit is a misread: ignore it and keep looking.
+        if (!isPlausibleScan(code.format, code.text, isValidGtin)) continue;
+        if (!gate.accept(code.text)) continue;
+        busy.current = true; // synchronous: the next frame must not start a second request
+        readFeedback();
+        void resolveScan(code.text, 'CAMERA', code.format);
+        return;
+      }
+    },
+    [gate, readFeedback, resolveScan],
+  );
+
+  useScanLoop(videoRef, live && camera.status === 'ready' && !working && !sheetOpen, onCodes);
+
+
+  const closeSheets = (): void => {
+    // The camera usually still looks at the same label: give it a fresh cooldown so it is not re-read at once.
+    if (lastCode.current) gate.touch(lastCode.current);
+    setFound(null);
+    setUnknown(null);
+  };
+
+  const onFieldScan = (barcode: string, source: ScanSource): void => {
+    if (busy.current) return;
+    if (source === 'scanner') readFeedback(); // a scanner read gets the same beep and buzz as a camera read
+    void resolveScan(barcode, 'MANUAL');
+  };
+
+  const status =
+    camera.status === 'starting' ? t('camera.starting') : working ? t('camera.working') : camera.status === 'ready' ? t('camera.hint') : '';
+
+  if (sessionPending) {
+    return (
+      <div className="flex justify-center py-16">
+        <Spinner />
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <section className="mx-auto max-w-xl space-y-4 px-4 py-10 text-center">
+        <h1 className="text-2xl font-bold">{t('noSession.title')}</h1>
+        <p className="text-slate-600 dark:text-slate-300">{t('noSession.body')}</p>
+        <Link to="/sessions" className="inline-flex min-h-14 items-center rounded-xl bg-indigo-600 px-6 text-lg font-semibold text-white hover:bg-indigo-700">
+          {t('noSession.open')}
+        </Link>
+      </section>
+    );
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-xl space-y-3 px-3 py-3 sm:px-4" onPointerDown={unlockAudio}>
+      <h1 className="sr-only">{t('title')}</h1>
+
+      {live ? (
+        camera.status === 'error' && camera.error ? (
+          <CameraErrorPanel kind={camera.error} onRetry={camera.start} />
+        ) : (
+          <div className="relative w-full overflow-hidden rounded-3xl bg-black shadow-lg" style={{ height: 'min(64dvh, 34rem)' }}>
+            <video
+              ref={videoRef}
+              className="absolute inset-0 size-full object-cover"
+              playsInline
+              muted
+              autoPlay
+              aria-label={t('camera.viewfinder')}
+              data-testid="scanner-video"
+            />
+            {/* the aiming frame */}
+            <div className="pointer-events-none absolute inset-x-[8%] top-1/2 h-[38%] -translate-y-1/2 rounded-2xl border-2 border-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]">
+              <div className="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 bg-red-500/80 motion-safe:animate-pulse" />
+            </div>
+            <div
+              aria-hidden="true"
+              data-testid="scan-flash"
+              className={cn('pointer-events-none absolute inset-0 bg-emerald-400/60 transition-opacity duration-300', flash ? 'opacity-100' : 'opacity-0')}
+            />
+            {status ? (
+              <p role="status" className="absolute inset-x-0 bottom-3 mx-auto w-fit max-w-[90%] rounded-full bg-black/60 px-4 py-1.5 text-center text-sm font-medium text-white">
+                {status}
+              </p>
+            ) : null}
+            {camera.status === 'idle' ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+                <Button size="lg" onClick={camera.start}>
+                  <Icon name="camera" />
+                  {t('camera.start')}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        )
+      ) : null}
+
+      {message ? (
+        <p
+          role={message.tone === 'error' ? 'alert' : 'status'}
+          data-testid={message.tone === 'ok' ? 'add-flash' : undefined}
+          className={cn(
+            'rounded-2xl p-3 text-sm font-semibold',
+            message.tone === 'error'
+              ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+              : 'flex items-center justify-center gap-3 bg-emerald-600 py-5 text-center text-xl font-extrabold text-white shadow-lg',
+          )}
+        >
+          {message.tone === 'ok' ? <Icon name="check" className="size-8 shrink-0" /> : null}
+          <span>{message.text}</span>
+        </p>
+      ) : null}
+
+      {/* controls: big targets in the thumb zone below the preview (plain http has no preview: typing is the way in) */}
+      {live ? (
+        <div className="flex gap-3">
+          {live && camera.torchSupported ? (
+            <Button size="lg" variant={camera.torchOn ? 'primary' : 'secondary'} className="flex-1" onClick={camera.toggleTorch} aria-pressed={camera.torchOn}>
+              <Icon name="flashlight" />
+              <span className="sr-only">{camera.torchOn ? t('camera.torchOn') : t('camera.torchOff')}</span>
+            </Button>
+          ) : null}
+          {live && camera.devices.length > 1 ? (
+            <Button size="lg" variant="secondary" className="flex-1" onClick={camera.switchCamera}>
+              <Icon name="switchCamera" />
+              <span className="sr-only">{camera.devices.length > 1 ? t('camera.switch') : ''}</span>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* The scanner-gun field: always focused (also on plain http, where there is no live camera), a Bluetooth/USB scanner types into it. */}
+      <ScanField onScan={onFieldScan} holdFocus={sheetOpen} focusSignal={message} />
+
+      {!live && isAndroidChrome() ? <AndroidFlagCard /> : null}
+
+      {/* Opens by itself the moment a scan resolves to a product (or a new product was just created): the huge +1, a custom number,
+          and "More options" (set / correct). Nothing is added without a tap. */}
+      <QuantityActionSheet
+        quick
+        open={found !== null}
+        product={found?.product ?? null}
+        scannedBarcode={found?.barcode}
+        method={found?.method ?? 'CAMERA'}
+        onClose={closeSheets}
+        onApplied={(result) =>
+          setMessage({ tone: 'ok', text: t('scan.addedFlash', { delta: result.qtyDelta, name: result.product.name, count: result.product.quantity }) })
+        }
+      />
+
+      {unknown ? (
+        <UnknownProductSheet
+          scan={unknown.scan}
+          method={unknown.method}
+          onClose={closeSheets}
+          onCreated={({ product, barcode }) => {
+            const method = unknown.method;
+            setUnknown(null);
+            setFound({ product, barcode, method });
+          }}
+        />
+      ) : null}
+    </section>
+  );
+}

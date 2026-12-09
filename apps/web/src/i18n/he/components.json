@@ -1,0 +1,131 @@
+{
+  "quantity": {
+    "title": "פעולה על המוצר",
+    "barcode": "ברקוד",
+    "current": "כמות נוכחית",
+    "unitPrice": "מחיר ליחידה",
+    "totalValue": "שווי כולל",
+    "units": "{{count}} יח׳",
+    "scannedPack": "נסרק ברקוד אריזה: {{label}} (×{{count}})",
+    "packLabelDefault": "אריזה",
+    "add1": "הוסף 1",
+    "add1Pack": "הוסף אריזה אחת (+{{count}})",
+    "addN": "הוסף כמות אחרת",
+    "set": "קבע כמות שנספרה",
+    "correct": "תקן כמות",
+    "addTitle": "הוספה או הורדה",
+    "setTitle": "קביעת הכמות שנספרה",
+    "correctTitle": "תיקון כמות",
+    "amount": "כמות (יחידות)",
+    "newQuantity": "הכמות הנכונה (יחידות)",
+    "packs": "אריזות",
+    "singles": "יחידות בודדות",
+    "packBarcode": "סוג אריזה",
+    "packOption": "{{label}} (×{{count}})",
+    "unitsInPack": "אריזה אחת = {{count}} יחידות",
+    "increase": "הגדל",
+    "decrease": "הקטן",
+    "add": "הוסף",
+    "remove": "הורד",
+    "applySet": "קבע ל-{{count}}",
+    "applyCorrect": "תקן ל-{{count}}",
+    "reason": "סיבת התיקון",
+    "reasonPlaceholder": "למשל: ספירה חוזרת, פריט שהוחזר…",
+    "preview": "אחרי הפעולה: {{count}} יחידות",
+    "back": "חזרה",
+    "working": "שומר…",
+    "quick": {
+      "plusOne": "+1",
+      "plusPack": "+1 מארז ({{count}} יח׳)",
+      "otherAmount": "כמות אחרת",
+      "packsToAdd": "מארזים להוספה",
+      "previewUnits": "סה״כ אחרי ההוספה: {{total}}",
+      "previewPack": "{{packs}} מארזים = {{units}} יח׳ · סה״כ אחרי ההוספה: {{total}}",
+      "more": "אפשרויות נוספות"
+    },
+    "conflict": {
+      "title": "הכמות השתנתה בינתיים",
+      "message": "{{name}} שינה את הכמות ל-{{quantity}} (בשעה {{time}}).",
+      "messageUnknown": "מישהו שינה את הכמות ל-{{quantity}}.",
+      "question": "לקבוע בכל זאת {{target}}?",
+      "confirm": "כן, קבע {{target}}",
+      "useCurrent": "השאר {{quantity}}"
+    },
+    "errors": {
+      "negative": "הכמות לא יכולה לרדת מתחת לאפס. כמות נוכחית: {{quantity}}.",
+      "invalidNumber": "יש להזין מספר שלם תקין.",
+      "amountRequired": "יש להזין כמות גדולה מאפס.",
+      "reasonRequired": "יש לכתוב סיבה לתיקון."
+    },
+    "unit": {
+      "title": "באיזו יחידה סופרים?",
+      "body": "למוצר הזה עדיין אין יחידת מידה. בחרו אותה פעם אחת, לפני הספירה הראשונה.",
+      "confirm": "אישור והמשך",
+      "saving": "שומר…",
+      "changed": "המוצר שונה בינתיים. בדקו שהבחירה עדיין נכונה ולחצו שוב.",
+      "required": "יש לבחור יחידת מידה."
+    }
+  },
+  "productForm": {
+    "title": "מוצר חדש",
+    "modes": {
+      "label": "סוג המוצר",
+      "single": "מוצר בודד",
+      "standalonePack": "אריזה עצמאית",
+      "packOfExisting": "אריזה של מוצר קיים"
+    },
+    "hints": {
+      "single": "יחידה אחת שנספרת ומתומחרת בנפרד.",
+      "standalonePack": "אריזה שלמה שנספרת ומתומחרת כמוצר אחד (למשל שישייה).",
+      "packOfExisting": "ברקוד של אריזה שמוסיף כמה יחידות למוצר שכבר קיים."
+    },
+    "barcode": "ברקוד",
+    "name": "שם המוצר",
+    "price": "מחיר ליחידה (₪)",
+    "priceStandalone": "מחיר לאריזה (₪)",
+    "packSize": "כמות יחידות באריזה",
+    "searchExisting": "חיפוש המוצר הקיים",
+    "searchPlaceholder": "שם או ברקוד…",
+    "searching": "מחפש…",
+    "noResults": "לא נמצאו מוצרים.",
+    "selected": "נבחר: {{name}}",
+    "unitsPerScan": "יחידות באריזה",
+    "label": "תווית (לא חובה)",
+    "labelPlaceholder": "למשל: שישייה",
+    "submit": "שמור מוצר",
+    "submitLink": "קשר את האריזה",
+    "submitting": "שומר…",
+    "cancel": "ביטול",
+    "errors": {
+      "barcode": "יש להזין ברקוד.",
+      "name": "יש להזין שם למוצר.",
+      "price": "מחיר לא תקין. למשל 35.90",
+      "packSize": "גודל אריזה חייב להיות לפחות 2.",
+      "product": "יש לבחור מוצר קיים.",
+      "unitsPerScan": "מספר היחידות באריזה חייב להיות בין 2 ל-1000.",
+      "unit": "יש לבחור יחידת מידה."
+    }
+  },
+  "dataTable": {
+    "search": "חיפוש בטבלה",
+    "empty": "אין נתונים להצגה.",
+    "noMatches": "אין תוצאות שמתאימות לחיפוש.",
+    "loading": "טוען נתונים…",
+    "sortAscending": "מיון בסדר עולה",
+    "sortDescending": "מיון בסדר יורד",
+    "rows": "{{count}} שורות"
+  },
+  "unitPicker": {
+    "legend": "יחידת מידה",
+    "hint": "במה סופרים את המוצר? בחרו אחת. היא תודפס בעמודה \"יח מדידה\" בפנקס הספירה.",
+    "preset": {
+      "unit": "יחידה",
+      "pack": "מארז",
+      "carton": "קרטון"
+    },
+    "suggested": "מומלץ",
+    "other": "אחר",
+    "otherLabel": "יחידת מידה אחרת",
+    "otherPlaceholder": "למשל: ק\"ג, שק"
+  }
+}

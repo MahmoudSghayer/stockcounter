@@ -1,0 +1,49 @@
+{
+  "title": "Dashboard",
+  "description": "Summary of the active session: products, units and value.",
+  "greeting": "Hello, {{name}}",
+  "session": {
+    "heading": "Active session",
+    "since": "Started {{date}}",
+    "products": "Products",
+    "units": "Units",
+    "value": "Value",
+    "details": "Session details"
+  },
+  "actions": {
+    "scan": "Scan",
+    "scanHint": "Open the camera and count barcodes",
+    "products": "Products",
+    "productsHint": "Search and update quantities by hand"
+  },
+  "today": {
+    "title": "Your activity today",
+    "scans": "Scans",
+    "operations": "Quantity operations",
+    "unitsAdded": "Units added",
+    "atLeast": "At least (too many operations to count them all)"
+  },
+  "feed": {
+    "title": "Recent activity",
+    "live": "Live",
+    "all": "Open the full log",
+    "empty": {
+      "title": "No activity yet",
+      "description": "New actions by the whole team show up here the moment they happen."
+    }
+  },
+  "mine": {
+    "title": "My recent actions",
+    "empty": {
+      "title": "You have not done anything yet",
+      "description": "Your scans and counts will show up here."
+    }
+  },
+  "empty": {
+    "title": "No active session",
+    "description": "Start an inventory session to begin counting. You can start from scratch or clone an earlier session.",
+    "workerHint": "Ask an administrator to start a session so you can begin counting.",
+    "start": "Start a session",
+    "sessions": "All sessions"
+  }
+}

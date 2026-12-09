@@ -1,0 +1,103 @@
+{
+  "title": "Inventory Sessions",
+  "short": "Sessions",
+  "description": "Start, clone, complete and reopen counting sessions.",
+  "status": { "ACTIVE": "Active", "COMPLETED": "Completed", "ARCHIVED": "Archived" },
+  "totals": { "products": "Products", "units": "Units", "value": "Value" },
+  "adminOnly": {
+    "manage": "Only administrators can start, complete, reopen or archive sessions. You can view sessions and count in the active one.",
+    "start": "Ask an administrator to start a session."
+  },
+  "list": {
+    "startedBy": "Started by {{name}} on {{date}}",
+    "new": "New session",
+    "filterLabel": "Filter by status",
+    "all": "All",
+    "noneWithStatus": {
+      "title": "No sessions with this status",
+      "description": "Pick another status or show all sessions."
+    },
+    "empty": {
+      "title": "No sessions yet",
+      "description": "Start the first session to begin counting stock."
+    }
+  },
+  "create": {
+    "title": "New session",
+    "defaultName": "Inventory {{date}}",
+    "name": "Session name",
+    "copyFrom": "Start from…",
+    "startEmpty": "An empty session",
+    "emptyHint": "The session starts with no products.",
+    "copyHint": "The products and barcodes of the chosen session are copied with quantity 0. The old session's data does not change.",
+    "activeExists": "There is already an active session: \"{{name}}\". Complete it before starting a new one.",
+    "openActive": "Open the active session",
+    "submit": "Start the session",
+    "cancel": "Cancel",
+    "errors": { "name": "Enter a name (up to 120 characters)." },
+    "productsCount": "{{formatted}} products",
+    "productsCount_one": "1 product",
+    "productsCount_other": "{{formatted}} products"
+  },
+  "transition": {
+    "reason": "Reason (optional)",
+    "complete": {
+      "title": "Complete the session",
+      "body": "The session \"{{name}}\" will be completed and become read-only. You can reopen it as long as no other session is active.",
+      "confirm": "Complete the session"
+    },
+    "reopen": {
+      "title": "Reopen the session",
+      "body": "The session \"{{name}}\" becomes active again and you can keep counting in it.",
+      "confirm": "Reopen"
+    },
+    "archive": {
+      "title": "Archive the session",
+      "body": "The session \"{{name}}\" will be archived and cannot be reopened. Its data and log are kept.",
+      "confirm": "Archive"
+    }
+  },
+  "delete": {
+    "action": "Delete",
+    "actionFor": "Delete the session \"{{name}}\"",
+    "title": "Delete the session",
+    "body": "The session \"{{name}}\" will be moved to the Trash and hidden from the lists, the products and the reports. You can restore it from the Trash at any time, and its audit history is kept.",
+    "typeName": "To confirm, type the session name",
+    "confirm": "Move to Trash",
+    "cancel": "Cancel"
+  },
+  "trash": {
+    "filter": "Trash",
+    "hint": "Deleted sessions. Restoring one brings it back with all its data.",
+    "deletedBy": "Deleted by {{name}} on {{date}}",
+    "restore": "Restore",
+    "restoreFor": "Restore the session \"{{name}}\"",
+    "restored": "The session \"{{name}}\" was restored.",
+    "empty": {
+      "title": "The Trash is empty",
+      "description": "Deleted sessions appear here and can be restored."
+    }
+  },
+  "errors": { "currentStatus": "The session's current status: {{status}}." },
+  "detail": {
+    "back": "Back to sessions",
+    "startedBy": "Started by {{name}} on {{date}}",
+    "endedAt": "ended {{date}}",
+    "clonedFrom": "Cloned from \"{{name}}\"",
+    "readOnlyCompleted": "This session is completed, so it is read-only. An administrator has to reopen it before quantities can change.",
+    "readOnlyArchived": "This session is archived and read-only.",
+    "complete": "Complete the session",
+    "reopen": "Reopen",
+    "archive": "Archive",
+    "cloneNew": "New session based on this one",
+    "excel": "Excel export and import",
+    "openProducts": "Open the products",
+    "otherActive": "It cannot be reopened because \"{{name}}\" is active. Complete that one first.",
+    "openActive": "Open the active session",
+    "products": "Products in this session",
+    "notFound": {
+      "title": "Session not found",
+      "description": "The link may be old."
+    }
+  }
+}

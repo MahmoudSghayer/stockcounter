@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+
+/* Class-based dark mode: ThemeProvider toggles `.dark` on <html>. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Hebrew', 'Arial Hebrew', Arial, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: var(--font-sans);
+  /* iOS: no text inflation/zoom on inputs thanks to 16px+ controls; keep scrolling smooth */
+  overscroll-behavior-y: none;
+}
+
+html.dark body {
+  background: #020617;
+  color: #f1f5f9;
+}
+
+/* Tabular figures keep quantities and prices aligned in tables. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Never let a number or barcode flip inside RTL text. */
+.ltr-isolate {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+:focus-visible {
+  outline: 3px solid #6366f1;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
