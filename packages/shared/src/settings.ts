@@ -7,12 +7,28 @@ import { DEFAULT_TIMEZONE } from './common.js';
  * module (Wave D) and the AI module (Wave A) own the rest and may refine the
  * defaults, but must not rename keys without the orchestrator.
  */
+/** A DNS label: letters, digits and hyphens, 1 to 63 characters, no hyphen at either end. */
+export const NETWORK_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+
 export const SETTING_DEFINITIONS = {
   'inventory.allowNegative': { schema: z.boolean(), default: false },
   'app.timezone': { schema: z.string().min(1).max(64), default: DEFAULT_TIMEZONE },
   // Phones that open the plain-HTTP address are sent to the HTTPS address (live in-page camera scanner needs a secure page).
   // The owner's switch if the redirect ever causes trouble. Only has an effect when HTTPS is configured.
   'network.redirectToHttps': { schema: z.boolean(), default: true },
+  // The fixed name phones open instead of an IP address that changes: `http://<name>.local` (answered by the server itself over
+  // mDNS, see apps/server/src/network). A single DNS label; the certificate names `<name>.local` too.
+  'network.name': {
+    schema: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(NETWORK_NAME_PATTERN, 'use letters, digits and hyphens only (1 to 63 characters, no hyphen at either end)')
+      .refine((v) => v !== 'localhost', 'localhost is reserved'),
+    default: 'extramarket',
+  },
+  // On: the server answers `<name>.local` on the local network. Off: phones use the IP address only.
+  'network.mdnsEnabled': { schema: z.boolean(), default: true },
 
   'backup.enabled': { schema: z.boolean(), default: true },
   'backup.intervalHours': { schema: z.number().min(0.25).max(168), default: 2 },

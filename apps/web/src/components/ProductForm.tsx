@@ -21,6 +21,8 @@ export interface ProductFormProps {
     name?: string;
     /** Leave it out to keep the price field EMPTY (reference and AI suggestions never prefill a price). */
     unitPriceAgorot?: number;
+    /** A unit "1/N" that is already known (the shop's catalog): preselected. Leave it out and the worker has to tap one. */
+    unitLabel?: string | null;
   };
   /** Small text under the price field, e.g. a shelf-price hint from reference data (never a value). */
   priceHint?: string | undefined;
@@ -46,7 +48,7 @@ export function ProductForm({ initial, priceHint, notice, onSubmit, onCancel, su
   const [barcode, setBarcode] = useState(initial?.barcode ?? '');
   const [name, setName] = useState(initial?.name ?? '');
   const [priceText, setPriceText] = useState(priceToText(initial?.unitPriceAgorot));
-  const [unitLabel, setUnitLabel] = useState<string | null>(null);
+  const [unitLabel, setUnitLabel] = useState<string | null>(initial?.unitLabel ?? null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const handleSubmit = async (event: FormEvent) => {

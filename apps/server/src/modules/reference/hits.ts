@@ -46,6 +46,8 @@ export function rowToHit(row: StoredRow): ReferenceHit | null {
   }
   const chain = (row.chainName ?? '').trim();
   if (chain !== '') hit.chainName = chain;
+  const unit = (row.unitLabel ?? '').trim();
+  if (unit !== '') hit.unitLabel = unit;
   return hit;
 }
 

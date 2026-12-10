@@ -5,11 +5,13 @@ import {
   countSessionTransitionSchema,
   createCountSessionSchema,
   idSchema,
+  reviewDoubleCountSchema,
 } from '@stockcounter/shared';
 import { requireAdmin } from '../../auth/middleware.js';
 import type { AppContext } from '../../context.js';
 import { Errors } from '../../errors.js';
 import { route } from '../../http/route.js';
+import { listDoubleCounts, reviewDoubleCount } from './double-count.js';
 import { countSessionsService } from './service.js';
 
 const idParams = z.object({ id: idSchema });
@@ -38,6 +40,21 @@ export function createCountSessionsRouter(ctx: AppContext): Router {
     route({ params: idParams }, async ({ params }) => ({
       session: await countSessionsService.getSessionDto(ctx.prisma, params.id),
     })),
+  );
+
+  // The products two or more workers counted (ADMIN only). The "reviewed" toggle writes an audit event and never a quantity.
+  router.get(
+    '/:id/double-counts',
+    requireAdmin,
+    route({ params: idParams }, ({ params }) => listDoubleCounts(ctx, params.id)),
+  );
+  router.post(
+    '/:id/double-counts/:productId/review',
+    requireAdmin,
+    route({ params: z.object({ id: idSchema, productId: idSchema }), body: reviewDoubleCountSchema }, async ({ params, body, actor }) => {
+      const { result, replayed } = await reviewDoubleCount(ctx, actor, params.id, params.productId, body);
+      return { ...result, replayed };
+    }),
   );
 
   // Creating, completing, reopening and archiving inventory sessions is ADMIN only; reading them is open to every

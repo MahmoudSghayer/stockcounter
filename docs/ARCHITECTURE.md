@@ -131,7 +131,7 @@ Audit actions are frozen in the shared package:
 - **Quantity:** QTY_ADD, QTY_REMOVE, QTY_SET, QTY_CORRECTION
 - **AI:** AI_RECOGNITION
 - **Excel:** EXCEL_IMPORT, IMPORT_PRODUCT_CREATE, IMPORT_PRODUCT_UPDATE, EXCEL_EXPORT, REPORT_EXPORT
-- **Admin:** BACKUP_CREATE, BACKUP_RESTORE, SETTINGS_CHANGE, SERVER_RESTART
+- **Admin:** BACKUP_CREATE, BACKUP_RESTORE, SETTINGS_CHANGE, SERVER_RESTART, DOUBLE_COUNT_REVIEWED (an admin's "reviewed ✓" mark on a product two workers counted; `newValue.reviewed` true/false, never a quantity; added 2026-12-10)
 
 ## Core mechanisms
 
@@ -282,7 +282,7 @@ Audit actions are frozen in the shared package:
 - **Quantity:** QTY_ADD, QTY_REMOVE, QTY_SET, QTY_CORRECTION
 - **AI:** AI_RECOGNITION
 - **Excel:** EXCEL_IMPORT, IMPORT_PRODUCT_CREATE, IMPORT_PRODUCT_UPDATE, EXCEL_EXPORT, REPORT_EXPORT
-- **Admin:** BACKUP_CREATE, BACKUP_RESTORE, SETTINGS_CHANGE, SERVER_RESTART
+- **Admin:** BACKUP_CREATE, BACKUP_RESTORE, SETTINGS_CHANGE, SERVER_RESTART, DOUBLE_COUNT_REVIEWED (an admin's "reviewed ✓" mark on a product two workers counted; `newValue.reviewed` true/false, never a quantity; added 2026-12-10)
 
 ## Core mechanisms
 

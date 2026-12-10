@@ -1,0 +1,151 @@
+{
+  "title": "Catalog",
+  "description": "Build the shop's own product list: scan a product, type its name, unit and price once, and move on. The catalog never touches a count or changes a quantity.",
+  "add": "Add product",
+  "tabs": {
+    "label": "Catalog sections",
+    "scan": "Scan",
+    "list": "List",
+    "import": "Import list"
+  },
+  "progress": {
+    "label": "Catalog progress",
+    "total": "{{formatted}} products in our catalog",
+    "today": "Added today: {{formatted}} · {{who}}",
+    "todayNone": "Nothing added today yet"
+  },
+  "form": {
+    "barcode": "Barcode",
+    "barcodeOptional": "Barcode (optional)",
+    "barcodeHint": "Type or scan it. No barcode? Leave it empty and the app makes an internal code starting with SC-.",
+    "name": "Product name",
+    "price": "Consumer price (₪)",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "errors": {
+      "name": "Type the product name",
+      "unit": "Choose a unit of measure (1/1, 1/6, 1/24 or another number)",
+      "price": "Type a valid price, e.g. 12.90 (zero is fine, negative is not)",
+      "barcode": "The barcode is not valid: plain characters, no spaces"
+    },
+    "suggest": {
+      "label": "Name suggestions",
+      "source": {
+        "CATALOG": "In our catalog",
+        "COUNT": "Earlier counts",
+        "REFERENCE": "Reference data"
+      },
+      "priceHint": "Price in the suggestion: {{price}} (a hint only, check it)"
+    }
+  },
+  "manual": {
+    "title": "Add a product to the catalog",
+    "titleCount": "Add a product to the count",
+    "alsoInCount": "The product is added to the active count and to the shop's catalog, so you can count it right away.",
+    "submit": "Save to the catalog",
+    "submitCount": "Add to the count and the catalog",
+    "duplicateInCount": "This barcode is already in the count",
+    "duplicateInCatalog": "This barcode is already in the catalog",
+    "openExisting": "Open the product",
+    "changeBarcode": "Change the barcode"
+  },
+  "scan": {
+    "known": "Already in the catalog: {{name}}",
+    "failed": "The scan failed. Try again.",
+    "added": "Added to the catalog: {{name}}",
+    "cameraStarting": "Starting the camera…",
+    "looking": "Checking…",
+    "hint": "Point the camera at a barcode",
+    "viewfinder": "Camera view",
+    "startCamera": "Start camera",
+    "noCamera": "There is no live camera at this address. Scan with a barcode scanner or type the barcode.",
+    "noCameraHelp": "How do I turn the camera on?",
+    "torchOn": "Turn the flashlight off",
+    "torchOff": "Turn the flashlight on",
+    "switchCamera": "Switch camera",
+    "unknownTitle": "New product for the catalog",
+    "unknownBody": "This barcode is not in the catalog yet. Type the name, choose the unit, type the price and save.",
+    "shelfHint": "Shelf price in reference data: {{price}} (a hint only)",
+    "suggestedFrom": "Name suggested from: {{source}}. Check it before saving.",
+    "otherSuggestions": "Other name suggestions",
+    "save": "Save and keep scanning"
+  },
+  "list": {
+    "search": "Search the catalog",
+    "searchPlaceholder": "Name or barcode",
+    "noResults": "No product found",
+    "empty": "The catalog is still empty",
+    "emptyHint": "Scan a product or tap \"Add product\".",
+    "internal": "Internal code",
+    "saveFailed": "Saving failed. Try again.",
+    "editTitle": "Edit catalog product",
+    "save": "Save changes",
+    "addedBy": "Added by {{name}} on {{date}}",
+    "delete": "Delete from catalog",
+    "deleteTitle": "Delete from the catalog?",
+    "deleteBody": "\"{{name}}\" will be deleted from the catalog. Counts already made do not change.",
+    "deleteConfirm": "Delete"
+  },
+  "import": {
+    "title": "Import barcode list",
+    "intro": "Upload a supplier price list (Excel or CSV). Before anything is saved, every row is shown: new, already in the catalog, or invalid.",
+    "columns": "Columns: barcode and name (required), unit of measure like 1/6 and price (optional). Hebrew, Arabic and English headers are recognised.",
+    "chooseFile": "Choose a file",
+    "uploading": "Reading the file…",
+    "template": "Download an empty template",
+    "previewTitle": "Preview: {{file}}",
+    "previewHint": "Nothing is saved yet. Check the rows, then confirm.",
+    "filter": {
+      "all": "All"
+    },
+    "status": {
+      "NEW": "New",
+      "EXISTS": "Already in catalog",
+      "INVALID": "Invalid",
+      "DUPLICATE_IN_FILE": "Duplicate in file"
+    },
+    "reason": {
+      "MISSING_BARCODE": "Missing barcode",
+      "MISSING_NAME": "Missing name",
+      "BAD_CHECK_DIGIT": "The barcode's check digit is wrong",
+      "BAD_BARCODE": "The barcode is not valid",
+      "BAD_PRICE": "The price is not valid"
+    },
+    "duplicateOf": "Same barcode as row {{row}}",
+    "nowInCatalog": "In the catalog now: {{name}} · {{unit}} · {{price}}",
+    "existing": {
+      "legend": "{{count}} rows are already in the catalog",
+      "skipAll": "Skip all of them",
+      "updateAll": "Update all of them",
+      "note": "Updating changes only what the file fills in. An empty cell keeps the current value. You can choose differently per row.",
+      "skip": "Skip",
+      "update": "Update"
+    },
+    "col": {
+      "row": "Row",
+      "barcode": "Barcode",
+      "name": "Name",
+      "unit": "Unit",
+      "price": "Price",
+      "status": "Status"
+    },
+    "willDo": "{{add}} new products will be added and {{update}} existing ones updated",
+    "commit": "Add to the catalog",
+    "committing": "Saving…",
+    "cancel": "Cancel",
+    "done": "Import finished",
+    "doneSummary": "Added {{added}} · updated {{updated}} · skipped {{skipped}} · invalid {{invalid}}",
+    "another": "Import another file"
+  },
+  "newProduct": {
+    "title": "New product",
+    "body": "This barcode is not in the shop's list yet. Fill in the name, choose the unit, type the price and save. Nothing is saved until all three are filled.",
+    "catalogNotice": "This product is already in the shop's catalog. Name, unit and price are filled in: check and confirm.",
+    "suggestions": "Earlier names and suggestions",
+    "history": "Earlier count: {{name}}",
+    "source": "Suggested from: {{source}}. Check it before saving.",
+    "duplicate": "Someone just added this product. Opening it.",
+    "timeout": "Searching the online sources took too long; you can go on without it.",
+    "error": "The reference search did not work."
+  }
+}

@@ -1,9 +1,9 @@
-import { STORED_REFERENCE_SOURCES } from '@stockcounter/shared';
+import { STORED_REFERENCE_SOURCES, phoneticTokens } from '@stockcounter/shared';
 import type { StoredReferenceSource } from '@stockcounter/shared';
 import { toDbDateTime } from '../../db/time.js';
 import { withTransaction } from '../../db/transaction.js';
 import type { Db, PrismaClient } from '../../db/types.js';
-import { buildFtsQuery, buildSearchText, normalizeTokens } from './text.js';
+import { buildFtsQuery, buildIndexedText, buildPhoneticQuery, normalizeTokens } from './text.js';
 
 /**
  * Everything that touches the `BarcodeReference` table and its FTS5 indexes (MILLIONS of rows).
@@ -28,6 +28,8 @@ export interface ReferenceRecord {
   sizeText?: string | null | undefined;
   retailPriceAgorot?: number | null | undefined;
   chainName?: string | null | undefined;
+  /** The shop's unit of measure "1/N" (LOCAL rows mirroring a catalog item only). */
+  unitLabel?: string | null | undefined;
   /** When the SOURCE says the record was last updated (omitted for the world catalogues). */
   sourceUpdatedAt?: Date | null | undefined;
 }
@@ -43,6 +45,7 @@ export interface StoredRow {
   sizeText: string | null;
   retailPriceAgorot: number | null;
   chainName: string | null;
+  unitLabel: string | null;
 }
 
 const UPSERT_CHUNK = 250;
@@ -94,13 +97,14 @@ export async function upsertRecords(
             r.chainName ?? null,
             r.sourceUpdatedAt ? toDbDateTime(r.sourceUpdatedAt) : null,
             importedAt,
-            buildSearchText(r),
+            buildIndexedText(r),
+            r.unitLabel ?? null,
           );
-          return '(?,?,?,?,?,?,?,?,?,?,?,?)';
+          return '(?,?,?,?,?,?,?,?,?,?,?,?,?,1)';
         });
         await tx.$executeRawUnsafe(
-          `INSERT INTO "BarcodeReference" ("gtin","source","nameHe","nameEn","brand","manufacturer","sizeText","retailPriceAgorot","chainName","sourceUpdatedAt","importedAt","searchText") VALUES ${tuples.join(',')} ` +
-            `ON CONFLICT("gtin","source") DO UPDATE SET "nameHe"=excluded."nameHe","nameEn"=excluded."nameEn","brand"=excluded."brand","manufacturer"=excluded."manufacturer","sizeText"=excluded."sizeText","retailPriceAgorot"=excluded."retailPriceAgorot","chainName"=excluded."chainName","sourceUpdatedAt"=excluded."sourceUpdatedAt","importedAt"=excluded."importedAt","searchText"=excluded."searchText"`,
+          `INSERT INTO "BarcodeReference" ("gtin","source","nameHe","nameEn","brand","manufacturer","sizeText","retailPriceAgorot","chainName","sourceUpdatedAt","importedAt","searchText","unitLabel","phoneticDone") VALUES ${tuples.join(',')} ` +
+            `ON CONFLICT("gtin","source") DO UPDATE SET "nameHe"=excluded."nameHe","nameEn"=excluded."nameEn","brand"=excluded."brand","manufacturer"=excluded."manufacturer","sizeText"=excluded."sizeText","retailPriceAgorot"=excluded."retailPriceAgorot","chainName"=excluded."chainName","sourceUpdatedAt"=excluded."sourceUpdatedAt","importedAt"=excluded."importedAt","searchText"=excluded."searchText","unitLabel"=excluded."unitLabel","phoneticDone"=1`,
           ...params,
         );
       },
@@ -186,10 +190,11 @@ interface RawRow {
   sizeText: string | null;
   retailPriceAgorot: number | bigint | null;
   chainName: string | null;
+  unitLabel: string | null;
 }
 
 const SELECT_COLUMNS =
-  'r."gtin", r."source", r."nameHe", r."nameEn", r."brand", r."manufacturer", r."sizeText", r."retailPriceAgorot", r."chainName"';
+  'r."gtin", r."source", r."nameHe", r."nameEn", r."brand", r."manufacturer", r."sizeText", r."retailPriceAgorot", r."chainName", r."unitLabel"';
 
 function toStoredRows(rows: RawRow[]): StoredRow[] {
   const out: StoredRow[] = [];
@@ -205,6 +210,7 @@ function toStoredRows(rows: RawRow[]): StoredRow[] {
       sizeText: row.sizeText,
       retailPriceAgorot: row.retailPriceAgorot === null ? null : Number(row.retailPriceAgorot),
       chainName: row.chainName,
+      unitLabel: row.unitLabel,
     });
   }
   return out;
@@ -324,4 +330,110 @@ export async function searchIndexInSync(db: Db): Promise<boolean> {
       `(SELECT count(*) FROM "${NEAR_FTS}_docsize") + (SELECT count(*) FROM "${WORLD_FTS}_docsize") AS docs`,
   );
   return row !== undefined && Number(row.rows) === Number(row.docs);
+}
+
+/**
+ * "Sounds like" search (rambo / ראמבו / رامبو): rows whose indexed phonetic tokens start with the typed words' keys.
+ * Read unranked and bounded (a two-letter key matches very many rows; ranking them all would be slow): the caller ranks the few it gets.
+ * Rows the background job has not reached yet simply do not match here (they still match by their own spelling).
+ */
+export async function searchPhoneticRows(
+  db: Db,
+  text: string,
+  sources: readonly StoredReferenceSource[],
+  limit: number,
+): Promise<StoredRow[]> {
+  const match = buildPhoneticQuery(text);
+  if (match === null) return [];
+  const near = sources.filter((source) => !isWorldSource(source));
+  const world = sources.filter(isWorldSource);
+  const out: StoredRow[] = [];
+  if (near.length > 0) {
+    out.push(
+      ...toStoredRows(
+        await db.$queryRawUnsafe<RawRow[]>(
+          `SELECT ${SELECT_COLUMNS} FROM "${NEAR_FTS}" ` +
+            `JOIN "BarcodeReference" r ON r."seq" = "${NEAR_FTS}".rowid ` +
+            `WHERE "${NEAR_FTS}" MATCH ? AND r."source" IN (${placeholders(near)}) LIMIT ?`,
+          match,
+          ...near,
+          limit,
+        ),
+      ),
+    );
+  }
+  if (world.length > 0 && out.length < limit) {
+    out.push(
+      ...toStoredRows(
+        await db.$queryRawUnsafe<RawRow[]>(
+          `SELECT ${SELECT_COLUMNS} FROM "${WORLD_FTS}" ` +
+            `JOIN "BarcodeReference" r ON r."seq" = "${WORLD_FTS}".rowid ` +
+            `WHERE "${WORLD_FTS}" MATCH ? AND r."source" IN (${placeholders(world)}) LIMIT ?`,
+          match,
+          ...world,
+          limit,
+        ),
+      ),
+    );
+  }
+  return out;
+}
+
+/** How many rows still wait for their "sounds like" tokens (a full scan: for tests and the admin status, not for requests). */
+export async function countPhoneticBacklog(db: Db): Promise<number> {
+  const [row] = await db.$queryRawUnsafe<Array<{ n: number | bigint }>>(`SELECT count(*) AS n FROM "BarcodeReference" WHERE "phoneticDone" = 0`);
+  return row === undefined ? 0 : Number(row.n);
+}
+
+export interface PhoneticBackfillOptions {
+  /** Rows per transaction (default 400). */
+  batch?: number;
+  /** Pause between batches, so lookups and imports slip in (default 25 ms). */
+  pauseMs?: number;
+  /** Checked before every batch: true ends the job (server stop). */
+  shouldStop?: () => boolean;
+  /** Called after each batch with the total done so far. */
+  onProgress?: (done: number) => void;
+}
+
+/**
+ * Bring the rows written before migration 20261210130000_name_suggest up to date: append their `zq<key>` tokens to
+ * `searchText` (the triggers keep both FTS5 indexes in step) and flag them done. In small transactions, resumable (the
+ * flag is the progress) and safe next to an importer: a row an importer already rewrote is flagged and left alone.
+ * Returns the number of rows processed by this call.
+ */
+export async function backfillPhonetic(prisma: PrismaClient, options: PhoneticBackfillOptions = {}): Promise<number> {
+  const batch = options.batch ?? 400;
+  const pauseMs = options.pauseMs ?? 25;
+  let cursor = 0;
+  let done = 0;
+  for (;;) {
+    if (options.shouldStop?.()) break;
+    const rows = await prisma.$queryRawUnsafe<
+      Array<{ seq: number | bigint; nameHe: string | null; nameEn: string | null; brand: string | null; manufacturer: string | null; searchText: string | null }>
+    >(
+      `SELECT "seq","nameHe","nameEn","brand","manufacturer","searchText" FROM "BarcodeReference" ` +
+        `WHERE "seq" > ? AND "phoneticDone" = 0 ORDER BY "seq" LIMIT ?`,
+      cursor,
+      batch,
+    );
+    const last = rows[rows.length - 1];
+    if (last === undefined) break;
+    await withTransaction(
+      prisma,
+      async (tx) => {
+        for (const row of rows) {
+          const tokens = phoneticTokens([row.nameHe, row.nameEn, row.brand, row.manufacturer].filter(Boolean).join(' '));
+          const text = tokens.length === 0 ? row.searchText : `${row.searchText ?? ''} ${tokens.join(' ')}`.trim();
+          await tx.$executeRawUnsafe(`UPDATE "BarcodeReference" SET "searchText" = ?, "phoneticDone" = 1 WHERE "seq" = ? AND "phoneticDone" = 0`, text, Number(row.seq));
+        }
+      },
+      { timeout: 60_000 },
+    );
+    cursor = Number(last.seq);
+    done += rows.length;
+    options.onProgress?.(done);
+    await new Promise<void>((resolve) => setTimeout(resolve, pauseMs));
+  }
+  return done;
 }

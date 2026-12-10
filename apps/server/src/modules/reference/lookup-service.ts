@@ -3,7 +3,7 @@ import type { ReferenceHit, SettingsMap, StoredReferenceSource } from '@stockcou
 import type { AppConfig } from '../../config/env.js';
 import { getSettings } from '../../db/app-settings.js';
 import type { PrismaClient } from '../../db/types.js';
-import { dedupeByGtin, dedupeLookupHits, rankByWords, rowToHit } from './hits.js';
+import { dedupeByGtin, dedupeLookupHits, rankByWords, rankHits, rowToHit } from './hits.js';
 import { createBarcodeOfIsraelLive } from './live/barcode-of-israel.js';
 import type { BarcodeOfIsraelLive } from './live/barcode-of-israel.js';
 import { createUpcItemDbClient } from './live/upcitemdb.js';
@@ -14,7 +14,7 @@ import type { ReferenceLookup } from './lookup.js';
 import { defaultFetch, sleep } from './net/http.js';
 import type { FetchLike } from './net/http.js';
 import type { Clock } from './net/limits.js';
-import { findRowsByGtin, searchRows, searchRowsSubstring, searchWorldRows } from './store.js';
+import { findRowsByGtin, searchPhoneticRows, searchRows, searchRowsSubstring, searchWorldRows } from './store.js';
 import { normalizeTokens } from './text.js';
 
 /**
@@ -147,6 +147,14 @@ export function createReferenceLookup(deps: ReferenceLookupDeps): ReferenceLooku
         hits = dedupeByGtin(toHits(await searchRowsSubstring(data, text, sources, fetchLimit)));
       }
       return hits.slice(0, want);
+    },
+
+    async searchByPhonetic(text, limit) {
+      const want = Math.max(1, Math.min(Math.floor(limit), 50));
+      const sources = enabledStoredSources(await getSettings(prisma));
+      if (sources.length === 0) return [];
+      const rows = await searchPhoneticRows(data, text, sources, want * 4);
+      return dedupeByGtin(rankHits(toHits(rows))).slice(0, want);
     },
   };
 }

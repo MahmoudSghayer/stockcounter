@@ -36,7 +36,12 @@
     "BACKUP_CREATE": "Backup created",
     "BACKUP_RESTORE": "Backup restored",
     "SETTINGS_CHANGE": "Settings changed",
-    "SERVER_RESTART": "Server restarted"
+    "SERVER_RESTART": "Server restarted",
+    "DOUBLE_COUNT_REVIEWED": "Double-count review",
+    "CATALOG_ADD": "Added to catalog",
+    "CATALOG_EDIT": "Catalog item edited",
+    "CATALOG_DELETE": "Deleted from catalog",
+    "CATALOG_IMPORT": "Barcode list imported"
   },
   "categories": {
     "AUTH": "Sign-in",
@@ -46,7 +51,8 @@
     "QUANTITY": "Quantities",
     "AI": "AI",
     "EXCEL": "Excel",
-    "ADMIN": "Administration"
+    "ADMIN": "Administration",
+    "CATALOG": "Catalog"
   },
   "filters": {
     "title": "Filter the log",

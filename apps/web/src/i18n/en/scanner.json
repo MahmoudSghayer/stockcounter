@@ -64,6 +64,9 @@
     }
   },
   "unknown": {
+    "catalog": {
+      "notice": "This product is already in the shop's catalog. Name, unit and price are filled in: check and confirm."
+    },
     "title": "New product",
     "barcodeLabel": "Barcode",
     "notFound": "This barcode is not in the current count yet.",

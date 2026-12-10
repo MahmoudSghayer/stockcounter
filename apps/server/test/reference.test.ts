@@ -277,7 +277,7 @@ describe('reference tables (migration 20261207120000_reference_data)', () => {
       const columns = (table: string) =>
         (db.prepare(`PRAGMA table_info('${table}')`).all() as Array<{ name: string }>).map((c) => c.name).sort();
       expect(columns('BarcodeReference')).toEqual(
-        ['brand', 'chainName', 'gtin', 'seq', 'importedAt', 'manufacturer', 'nameEn', 'nameHe', 'retailPriceAgorot', 'searchText', 'sizeText', 'source', 'sourceUpdatedAt'].sort(),
+        ['brand', 'chainName', 'gtin', 'seq', 'importedAt', 'manufacturer', 'nameEn', 'nameHe', 'retailPriceAgorot', 'searchText', 'sizeText', 'source', 'sourceUpdatedAt', 'unitLabel', 'phoneticDone'].sort(),
       );
       expect(columns('ReferenceSource')).toEqual(['enabled', 'id', 'itemCount', 'lastError', 'lastSyncAt', 'lastSyncStatus', 'metaJson'].sort());
       const indexes = db.prepare(`PRAGMA index_list('BarcodeReference')`).all() as Array<{ name: string; unique: number }>;

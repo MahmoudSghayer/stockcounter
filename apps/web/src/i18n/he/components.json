@@ -43,6 +43,11 @@
       "previewPack": "{{packs}} מארזים = {{units}} יח׳ · סה״כ אחרי ההוספה: {{total}}",
       "more": "אפשרויות נוספות"
     },
+    "double": {
+      "one": "כבר נספר ע״י {{name}}: {{count}}",
+      "many": "כבר נספר ע״י: {{list}}",
+      "mine": "שלך עד עכשיו: {{count}}"
+    },
     "conflict": {
       "title": "הכמות השתנתה בינתיים",
       "message": "{{name}} שינה את הכמות ל-{{quantity}} (בשעה {{time}}).",

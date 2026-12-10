@@ -468,12 +468,17 @@ function englishDescribers(): Record<AuditAction, Describer> {
     EXCEL_IMPORT: () => 'Imported an Excel file',
     IMPORT_PRODUCT_CREATE: (e) => `Imported new product${product(e)}`,
     IMPORT_PRODUCT_UPDATE: (e) => `Imported update of product${product(e)}`,
+    CATALOG_ADD: (e) => `Added${product(e)} to the catalog${e.barcode ? ` (${e.barcode})` : ''}`,
+    CATALOG_EDIT: (e) => `Edited catalog item${product(e)}${e.barcode ? ` (${e.barcode})` : ''}`,
+    CATALOG_DELETE: (e) => `Deleted from the catalog${e.barcode ? ` ${e.barcode}` : ' an item'}`,
+    CATALOG_IMPORT: () => 'Imported a price list into the catalog',
     EXCEL_EXPORT: () => 'Exported the inventory',
     REPORT_EXPORT: (e) => `Exported report${e.reportName ? ` “${e.reportName}”` : ''}`,
     BACKUP_CREATE: () => 'Created a backup',
     BACKUP_RESTORE: () => 'Restored a backup',
     SETTINGS_CHANGE: () => 'Changed settings',
     SERVER_RESTART: () => 'Restarted the server',
+    DOUBLE_COUNT_REVIEWED: (e) => `Double-count review of${product(e) || ' a product'}`,
   };
 }
 
@@ -516,12 +521,17 @@ function hebrewDescribers(): Record<AuditAction, Describer> {
     EXCEL_IMPORT: () => 'ייבוא קובץ Excel',
     IMPORT_PRODUCT_CREATE: (e) => `מוצר חדש מייבוא${product(e)}`,
     IMPORT_PRODUCT_UPDATE: (e) => `עדכון מוצר מייבוא${product(e)}`,
+    CATALOG_ADD: (e) => `הוספה לקטלוג${product(e)}${e.barcode ? ` (${e.barcode})` : ''}`,
+    CATALOG_EDIT: (e) => `עריכת פריט בקטלוג${product(e)}${e.barcode ? ` (${e.barcode})` : ''}`,
+    CATALOG_DELETE: (e) => `מחיקה מהקטלוג${e.barcode ? ` ${e.barcode}` : ''}`,
+    CATALOG_IMPORT: () => 'ייבוא מחירון לקטלוג',
     EXCEL_EXPORT: () => 'ייצוא המלאי',
     REPORT_EXPORT: (e) => `ייצוא דוח${e.reportName ? ` “${e.reportName}”` : ''}`,
     BACKUP_CREATE: () => 'יצירת גיבוי',
     BACKUP_RESTORE: () => 'שחזור מגיבוי',
     SETTINGS_CHANGE: () => 'שינוי הגדרות',
     SERVER_RESTART: () => 'הפעלה מחדש של השרת',
+    DOUBLE_COUNT_REVIEWED: (e) => `בדיקת ספירה כפולה של${product(e) || ' מוצר'}`,
   };
 }
 

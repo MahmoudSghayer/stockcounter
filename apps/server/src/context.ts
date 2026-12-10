@@ -1,5 +1,6 @@
 import type { AppConfig } from './config/env.js';
 import type { PrismaClient } from './db/types.js';
+import type { NetworkNameService } from './network/name-service.js';
 import type { ReferenceLookup } from './modules/reference/lookup.js';
 import type { Realtime } from './realtime/realtime.js';
 
@@ -28,4 +29,6 @@ export interface AppContext {
    * where there is no process to restart (tests inject a spy).
    */
   requestRestart?: () => void;
+  /** The fixed phone name (`extramarket.local`) and its mDNS responder. Set by `server.ts`; absent in tests that do not need it. */
+  network?: NetworkNameService;
 }

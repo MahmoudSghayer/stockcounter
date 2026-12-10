@@ -16,6 +16,8 @@ export const qk = {
     active: ['count-sessions', 'active'] as const,
     list: (params: object) => ['count-sessions', 'list', params] as const,
     detail: (id: string) => ['count-sessions', 'detail', id] as const,
+    /** Starts with `count-sessions`: a session or product event refreshes it with the rest. */
+    doubleCounts: (id: string) => ['count-sessions', 'double-counts', id] as const,
   },
   audit: {
     all: ['audit'] as const,

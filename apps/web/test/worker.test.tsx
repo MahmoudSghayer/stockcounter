@@ -183,7 +183,7 @@ describe('a worker with products', () => {
     const user = userEvent.setup();
     renderProducts('/products');
     expect(await screen.findByRole('button', { name: 'Update quantity of Beer 330ml' })).toBeTruthy(); // counting
-    expect(screen.getByRole('link', { name: 'New product' })).toBeTruthy(); // creating
+    expect(screen.getByRole('button', { name: 'New product' })).toBeTruthy(); // creating
 
     await user.click(screen.getByRole('link', { name: /Beer 330ml/ })); // the card's link also names the barcode
     expect(await screen.findByRole('button', { name: 'Edit name and price' })).toBeTruthy(); // editing

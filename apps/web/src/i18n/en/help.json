@@ -31,5 +31,12 @@
   "goNone": "Open the app on the secure address first (ask whoever set it up), then this button takes you to the scanner.",
   "back": "Back to the login page",
   "link": "First time on this phone? How to open the camera scanner",
-  "illustration": "Drawing of the warning page with the button to tap"
+  "illustration": "Drawing of the warning page with the button to tap",
+  "address": {
+    "heading": "The address to open on the phone",
+    "sameWifi": "The phone and the PC must be on the same Wi-Fi. Type the address in the browser (no spaces):",
+    "fallback": "If the name does not open on this phone, use the numeric address:",
+    "android": "On an iPhone the name works straight away. Some Android phones cannot open names that end in .local: use the numeric address there.",
+    "warningAgain": "The first time on this name the phone shows the security warning once more (just once): tap through it as explained below."
+  }
 }

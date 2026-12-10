@@ -52,6 +52,8 @@ export interface CreateTestAppOptions {
   socket?: boolean;
   /** Replace the reference-data lookup (default: the stub that finds nothing). */
   reference?: ReferenceLookup;
+  /** The fixed phone name service (extramarket.local). Default: none. */
+  network?: AppContext['network'];
 }
 
 function fanout(targets: Realtime[]): Realtime {
@@ -105,7 +107,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
   const prisma = createPrismaClient(databaseUrl);
   const recorder = createRecordingRealtime();
   const now = (): Date => clock.now();
-  const socketRealtime = options.socket ? createSocketRealtime({ config, prisma, now }) : null;
+  const socketRealtime = options.socket ? createSocketRealtime({ config, prisma, now, extraOrigins: () => options.network?.origins() ?? [] }) : null;
   const realtime = socketRealtime ? fanout([recorder, socketRealtime]) : recorder;
 
   const ctx: AppContext = {
@@ -115,6 +117,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
     reference: options.reference ?? createStubReferenceLookup(),
     now,
     state: { maintenance: false },
+    ...(options.network ? { network: options.network } : {}),
   };
   const app = createApp(ctx);
   const server = http.createServer(app);

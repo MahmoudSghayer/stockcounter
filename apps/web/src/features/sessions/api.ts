@@ -4,6 +4,8 @@ import type {
   CountSessionListResponse,
   CountSessionResponse,
   CountSessionStatus,
+  DoubleCountsResponse,
+  ReviewDoubleCountResponse,
 } from '@stockcounter/shared';
 import { api } from '../../api/client';
 import { qk } from '../../api/queryKeys';
@@ -28,7 +30,20 @@ export const sessionsApi = {
     api.post<CountSessionResponse>(`/count-sessions/${id}/${kind}`, body),
   trash: (id: string, kind: TrashAction, body: { clientOpId: string }) =>
     api.post<CountSessionResponse>(`/count-sessions/${id}/${kind}`, body),
+  doubleCounts: (id: string) => api.get<DoubleCountsResponse>(`/count-sessions/${id}/double-counts`),
+  reviewDoubleCount: (id: string, productId: string, body: { clientOpId: string; reviewed: boolean }) =>
+    api.post<ReviewDoubleCountResponse>(`/count-sessions/${id}/double-counts/${productId}/review`, body),
 };
+
+/** The products two or more workers counted (administrators only: a worker gets 403, so keep `enabled` false for them). */
+export function useDoubleCounts(sessionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: qk.sessions.doubleCounts(sessionId),
+    queryFn: () => sessionsApi.doubleCounts(sessionId),
+    enabled,
+    retry: false,
+  });
+}
 
 /** Sessions, newest first. Kept fresh by `session:status` and product events (they invalidate `['count-sessions']`). */
 export function useSessionsList(params: SessionListParams, enabled = true) {

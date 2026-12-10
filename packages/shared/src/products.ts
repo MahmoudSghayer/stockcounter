@@ -7,6 +7,7 @@ import {
 import type { Page } from './common.js';
 import { agorotSchema } from './money.js';
 import type { AuditEventDto, AuditAction } from './audit.js';
+import type { WorkerCountsByProduct } from './double-count.js';
 
 export const PRODUCT_KINDS = ['UNIT', 'PACK'] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
@@ -279,6 +280,8 @@ export interface ProductSnapshotResponse {
   products: ProductDto[];
   /** Server time of the snapshot (ISO). */
   generatedAt: string;
+  /** Per-worker counts of the products somebody counted (the offline double-count note). Absent from an older server. */
+  workerCounts?: WorkerCountsByProduct;
 }
 
 export interface QuantityOperationResponse {

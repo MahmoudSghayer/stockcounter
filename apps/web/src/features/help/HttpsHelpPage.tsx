@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { Icon } from '../../components/ui/Icon';
-import { httpsUrl, isSecurePage, useHttpsPort } from '../scanner/useHttpsInfo';
+import { httpsUrl, isSecurePage, phoneAddress, useHttpsPort, useNetworkInfo } from '../scanner/useHttpsInfo';
 
 /** What the tapped thing looks like on the drawn warning page. */
 type Target = 'button' | 'link' | 'dialog';
@@ -109,6 +109,43 @@ function Step({ n, text, art }: { n: number; text: string; art: ArtProps }) {
  * warning looks like and exactly what to tap (iPhone Safari, Android Chrome). It is public (no login) and is the one page that is
  * NOT redirected to https, so it can be read BEFORE the warning has been passed.
  */
+function AddressCard() {
+  const { t } = useTranslation('help');
+  const network = useNetworkInfo();
+  if (!network || (network.host === null && network.ips.length === 0)) return null;
+  const nameUrl = network.host ? phoneAddress(network.host, network.httpPort) : null;
+  const ipUrls = network.ips.map((ip) => phoneAddress(ip, network.httpPort));
+  return (
+    <section aria-labelledby="help-address" className="space-y-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700" data-testid="help-address">
+      <h2 id="help-address" className="text-xl font-bold text-slate-900 dark:text-slate-50">
+        {t('address.heading')}
+      </h2>
+      <p className="text-base text-slate-700 dark:text-slate-200">{t('address.sameWifi')}</p>
+      {nameUrl ? (
+        <>
+          <p className="ltr-isolate break-all rounded-xl bg-indigo-50 p-3 text-center font-mono text-xl font-bold text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-100" data-testid="help-address-name">
+            {nameUrl}
+          </p>
+          {ipUrls.length > 0 ? (
+            <p className="text-base text-slate-700 dark:text-slate-200">
+              {t('address.fallback')}{' '}
+              <span className="ltr-isolate break-all font-mono font-semibold" data-testid="help-address-ip">
+                {ipUrls.join('  ')}
+              </span>
+            </p>
+          ) : null}
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t('address.android')}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{t('address.warningAgain')}</p>
+        </>
+      ) : (
+        <p className="ltr-isolate break-all rounded-xl bg-indigo-50 p-3 text-center font-mono text-xl font-bold text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-100" data-testid="help-address-ip">
+          {ipUrls.join('  ')}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function HttpsHelpPage() {
   const { t } = useTranslation('help');
   const secure = isSecurePage();
@@ -128,6 +165,8 @@ export default function HttpsHelpPage() {
           <p className="text-xl font-semibold text-indigo-800 dark:text-indigo-200">{t('subtitle')}</p>
           <p className="text-base leading-relaxed text-slate-700 dark:text-slate-200">{t('intro')}</p>
         </header>
+
+        <AddressCard />
 
         <section aria-labelledby="help-iphone" className="space-y-3">
           <h2 id="help-iphone" className="text-xl font-bold text-slate-900 dark:text-slate-50">

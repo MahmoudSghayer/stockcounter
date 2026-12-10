@@ -29,6 +29,7 @@ import type { Db, Prisma, Tx } from '../../db/types.js';
 import { Errors } from '../../errors.js';
 import { auditService } from '../audit/service.js';
 import { countedAtMeta } from '../audit/counted-at.js';
+import { workerCounts } from '../count-sessions/double-count.js';
 import { requireActiveSession } from '../count-sessions/service.js';
 import { toProductDto } from './mappers.js';
 import type { ProductWithBarcodes } from './mappers.js';
@@ -120,7 +121,12 @@ export async function snapshotActive(db: Db, now: Date): Promise<ProductSnapshot
   const sessionId = await readableSessionId(db);
   if (!sessionId) return { countSessionId: null, products: [], generatedAt: now.toISOString() };
   const rows = await db.product.findMany({ where: { countSessionId: sessionId }, include: productInclude, orderBy: [{ id: 'asc' }] });
-  return { countSessionId: sessionId, products: rows.map(toProductDto), generatedAt: now.toISOString() };
+  return {
+    countSessionId: sessionId,
+    products: rows.map(toProductDto),
+    generatedAt: now.toISOString(),
+    workerCounts: await workerCounts(db, sessionId),
+  };
 }
 
 function emitUpdated(ctx: AppContext, after: AfterCommit, product: ProductDto): void {

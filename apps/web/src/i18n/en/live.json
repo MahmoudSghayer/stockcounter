@@ -1,0 +1,52 @@
+{
+  "title": "Live count",
+  "description": "The active count in real time: who is counting, how much, and how fast. The numbers update by themselves.",
+  "sessionName": "Count: {{name}}",
+  "startedAt": "Started at {{time}}",
+  "retry": "Try again",
+  "loading": "Loading the live count…",
+  "bigScreen": {
+    "enter": "Big screen",
+    "exit": "Exit big screen"
+  },
+  "empty": {
+    "title": "No active count right now",
+    "description": "When an inventory count is active, the workers and their pace appear here automatically."
+  },
+  "kpi": {
+    "lines": "Lines counted",
+    "units": "Total units",
+    "workersActive": "Workers active now",
+    "workersActiveHint": "of {{total}} who counted",
+    "scansRecent": "Scans in the last 10 min",
+    "scansTotal": "{{count}} scans in total",
+    "elapsed": "Count time",
+    "elapsedHint": "hours:minutes"
+  },
+  "workers": {
+    "title": "Workers",
+    "none": "Nobody has counted in this session yet."
+  },
+  "worker": {
+    "active": "Active",
+    "idle": "Idle",
+    "lastScan": "Last scan {{minutes}} min ago",
+    "lastScanNow": "Last scan: just now",
+    "noScans": "Has not scanned yet",
+    "lines": "Lines",
+    "units": "Units",
+    "scans": "Scans",
+    "perHourSession": "Scans/hour (whole count)",
+    "perHourLast30": "Scans/hour (last 30 min)",
+    "lastProducts": "Last 3 products",
+    "noProducts": "No scanned products yet",
+    "chart": "Scans per 10 minutes (last 2 hours)",
+    "chartSeries": "Scans"
+  },
+  "definitions": {
+    "lines": "Distinct products scanned or whose quantity was changed in the count",
+    "units": "Units added minus units removed, from the quantity operations",
+    "active": "Active worker = scanned in the last 5 minutes",
+    "perHourSession": "Scans divided by the time from the worker's first scan until now (or until the last scan once idle), at least 10 minutes"
+  }
+}

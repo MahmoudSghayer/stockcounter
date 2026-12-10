@@ -1,4 +1,4 @@
-import type { ProductDto, ScanFormat, ScanMethod } from '@stockcounter/shared';
+import type { ProductDto, ScanFormat, ScanMethod, WorkerCountsByProduct } from '@stockcounter/shared';
 import type { QuantityRequest } from '../api/products';
 
 /**
@@ -81,6 +81,8 @@ export interface CacheMeta {
 export interface CachedCatalog {
   meta: CacheMeta;
   products: ProductDto[];
+  /** Per-worker counts at the time of the copy (the double-count note offline). Absent in a copy made by an older version. */
+  workerCounts?: WorkerCountsByProduct | undefined;
 }
 
 /**
@@ -90,7 +92,7 @@ export interface CachedCatalog {
 export interface OfflineStore {
   readonly persistent: boolean;
   loadCache(): Promise<CachedCatalog | null>;
-  replaceCache(meta: CacheMeta, products: ProductDto[]): Promise<void>;
+  replaceCache(meta: CacheMeta, products: ProductDto[], workerCounts?: WorkerCountsByProduct): Promise<void>;
   /** Never replaces a copy with an OLDER version. */
   putProduct(product: ProductDto): Promise<void>;
   listOps(): Promise<OfflineOp[]>;

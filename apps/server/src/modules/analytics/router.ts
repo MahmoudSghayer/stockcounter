@@ -6,6 +6,7 @@ import {
   analyticsFilterSchema,
   analyticsReportSchema,
   idSchema,
+  liveQuerySchema,
   timelineQuerySchema,
   userComparisonQuerySchema,
 } from '@stockcounter/shared';
@@ -17,6 +18,7 @@ import { route } from '../../http/route.js';
 import { auditService } from '../audit/service.js';
 import { buildReport } from './exports.js';
 import { describeFilter, resolveFilter } from './filter.js';
+import { getLive } from './live.js';
 import { getCharts, getKpis, getTimeline, getUserComparison, getUserDetail } from './service.js';
 
 const userParams = z.object({ userId: idSchema });
@@ -38,6 +40,12 @@ export function createAnalyticsRouter(ctx: AppContext): Router {
   router.get('/ping', (_req, res) => {
     res.json({ module: 'analytics', status: 'ok' });
   });
+
+  // Live count-day dashboard: the ACTIVE session (or `sessionId`), per worker, from the audit events.
+  router.get(
+    '/live',
+    route({ query: liveQuerySchema }, ({ query }) => getLive(ctx, query.sessionId)),
+  );
 
   // Global KPI cards (SPEC §11A).
   router.get(

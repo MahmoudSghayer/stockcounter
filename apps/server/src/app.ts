@@ -8,6 +8,7 @@ import { requireAdmin, requireAuth } from './auth/middleware.js';
 import { configureBcrypt } from './auth/password.js';
 import { createAuthRouter } from './auth/router.js';
 import { defaultWebDist } from './config/env.js';
+import { webSocketOrigins } from './network/origins.js';
 import type { AppContext } from './context.js';
 import { Errors } from './errors.js';
 import { apiNotFoundHandler, createErrorHandler } from './http/error-handler.js';
@@ -16,6 +17,7 @@ import { createAiRouter } from './modules/ai/router.js';
 import { createAnalyticsRouter } from './modules/analytics/router.js';
 import { createAuditMineRouter, createAuditRouter } from './modules/audit/router.js';
 import { createBackupRouter } from './modules/backup/router.js';
+import { createCatalogRouter } from './modules/catalog/router.js';
 import { createCountSessionsRouter } from './modules/count-sessions/router.js';
 import { createExcelRouter } from './modules/excel/router.js';
 import { createProductsRouter } from './modules/products/router.js';
@@ -46,6 +48,23 @@ function corsAllowList(origins: string[]): RequestHandler {
 }
 
 /**
+ * The fixed phone name (`extramarket.local`): the page, its API and its WebSocket may be on the plain-HTTP and the HTTPS address of it, so
+ * those origins (and their ws/wss forms) are added to the CSP `connect-src`. Done per request, after helmet, because the name can be changed
+ * in Settings while the server runs. Without the name service (tests, no mDNS) the CSP stays `'self'` only.
+ */
+function allowNameInCsp(ctx: AppContext): RequestHandler {
+  return (_req, res, next) => {
+    const origins = ctx.network?.origins() ?? [];
+    const csp = res.getHeader('Content-Security-Policy');
+    if (origins.length > 0 && typeof csp === 'string') {
+      const sources = origins.flatMap((origin) => [origin, webSocketOrigins(origin)]).join(' ');
+      res.setHeader('Content-Security-Policy', csp.replace("connect-src 'self'", `connect-src 'self' ${sources}`));
+    }
+    next();
+  };
+}
+
+/**
  * Build the Express app. Every Wave 2 module router is ALREADY mounted here (behind
  * `requireAuth` or `requireAdmin`), so Wave 2 sessions only edit their own `modules/<name>/`
  * folder and never this file.
@@ -70,6 +89,7 @@ export function createApp(ctx: AppContext): Express {
           // camera preview / captured frames
           mediaSrc: ["'self'", 'blob:'],
           // 'self' covers same-origin fetch and the same-origin WebSocket (wss:// when served over HTTPS).
+          // (the fixed phone name's origins are added right after helmet, see `allowNameInCsp`)
           connectSrc: ["'self'"],
           workerSrc: ["'self'", 'blob:'],
           fontSrc: ["'self'", 'data:'],
@@ -84,6 +104,7 @@ export function createApp(ctx: AppContext): Express {
       hsts: false,
     }),
   );
+  app.use(allowNameInCsp(ctx));
   app.use((_req, res, next) => {
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
     next();
@@ -105,7 +126,12 @@ export function createApp(ctx: AppContext): Express {
 
   app.get('/api/health', (_req, res) => {
     // `https` (only when configured): the port of the secure address, so the scanner page on plain HTTP can offer the way there.
-    res.json({ status: 'ok', ...(config.tls ? { https: { port: config.httpsPort } } : {}) });
+    res.json({
+      status: 'ok',
+      ...(config.tls ? { https: { port: config.httpsPort } } : {}),
+      // The fixed name and the IP fallback, for the first-time help screen (only where the name service runs).
+      ...(ctx.network ? { network: ctx.network.healthInfo() } : {}),
+    });
   });
 
   const authenticate = requireAuth(ctx);
@@ -124,6 +150,8 @@ export function createApp(ctx: AppContext): Express {
   app.use('/api/count-sessions', authenticate, createCountSessionsRouter(ctx));
   app.use('/api/products', authenticate, createProductsRouter(ctx));
   app.use('/api/scan', authenticate, createScanRouter(ctx));
+  // The shop's own product catalog: workers and admins read, add and edit; delete and price-list import are admin-only inside the router.
+  app.use('/api/catalog', authenticate, createCatalogRouter(ctx));
   app.use('/api/ai', authenticate, createAiRouter(ctx));
   // Lookup + search for any logged-in user; sources/status/sync are admin-only inside the router.
   app.use('/api/reference', authenticate, createReferenceRouter(ctx));

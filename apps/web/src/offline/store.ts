@@ -1,4 +1,4 @@
-import type { ProductDto } from '@stockcounter/shared';
+import type { ProductDto, WorkerCountsByProduct } from '@stockcounter/shared';
 import type { CacheMeta, CachedCatalog, NewOp, OfflineOp, OfflineStore } from './types';
 
 const DB_NAME = 'stockcounter-offline';
@@ -71,16 +71,18 @@ export async function createIdbStore(factory: IDBFactory = indexedDB, name: stri
       const tx = db.transaction(['products', 'kv'], 'readonly');
       const meta = (await wrap(tx.objectStore('kv').get('cacheMeta'))) as MetaRow | undefined;
       const products = (await wrap(tx.objectStore('products').getAll())) as ProductDto[];
-      return meta ? { meta: meta.value, products } : null;
+      const counts = (await wrap(tx.objectStore('kv').get('workerCounts'))) as { key: 'workerCounts'; value: WorkerCountsByProduct } | undefined;
+      return meta ? { meta: meta.value, products, workerCounts: counts?.value } : null;
     },
 
-    async replaceCache(meta: CacheMeta, products: ProductDto[]): Promise<void> {
+    async replaceCache(meta: CacheMeta, products: ProductDto[], workerCounts: WorkerCountsByProduct = {}): Promise<void> {
       const tx = db.transaction(['products', 'kv'], 'readwrite');
       const done = finished(tx);
       const productStore = tx.objectStore('products');
       productStore.clear();
       for (const product of products) productStore.put(product);
       tx.objectStore('kv').put({ key: 'cacheMeta', value: meta } satisfies MetaRow);
+      tx.objectStore('kv').put({ key: 'workerCounts', value: workerCounts });
       await done;
     },
 
@@ -170,6 +172,7 @@ export async function createIdbStore(factory: IDBFactory = indexedDB, name: stri
 export function createMemoryStore(): OfflineStore {
   let meta: CacheMeta | null = null;
   const products = new Map<string, ProductDto>();
+  let counts: WorkerCountsByProduct = {};
   let ops: OfflineOp[] = [];
   let seq = 0;
   let lease: Lease | null = null;
@@ -181,9 +184,10 @@ export function createMemoryStore(): OfflineStore {
 
   return {
     persistent: false,
-    loadCache: () => Promise.resolve(meta ? { meta, products: [...products.values()] } : null),
-    replaceCache: (next, list) => {
+    loadCache: () => Promise.resolve(meta ? { meta, products: [...products.values()], workerCounts: counts } : null),
+    replaceCache: (next, list, workerCounts = {}) => {
       meta = next;
+      counts = workerCounts;
       products.clear();
       for (const product of list) products.set(product.id, product);
       return Promise.resolve();

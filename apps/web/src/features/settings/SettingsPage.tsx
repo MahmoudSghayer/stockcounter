@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button';
 import { Spinner } from '../../components/Spinner';
 import { useSettings } from './api';
 import { BackupSection } from './BackupSection';
+import { NetworkSection } from './NetworkSection';
 import { GeneralSection, ReferenceSection } from './sections';
 import { ServerSection } from './ServerSection';
 
@@ -38,6 +39,7 @@ export default function SettingsPage() {
         <>
           <BackupSection settings={settings.data} />
           <GeneralSection settings={settings.data} />
+          <NetworkSection settings={settings.data} />
           <ReferenceSection settings={settings.data} />
           <ServerSection />
         </>

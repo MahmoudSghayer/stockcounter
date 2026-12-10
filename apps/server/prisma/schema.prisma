@@ -276,6 +276,10 @@ model BarcodeReference {
   /// (migration 20261208120000_reference_scale): `BarcodeReferenceFts` for the everyday sources and
   /// `BarcodeReferenceFtsWorld` for the `OPEN_*` catalogues.
   searchText        String?
+  /// The shop's unit of measure "1/N": only LOCAL rows that mirror a CatalogItem carry it (the price goes in retailPriceAgorot).
+  unitLabel         String?
+  /// 1 once `searchText` carries the cross-script "sounds like" tokens (migration 20261210130000_name_suggest); a background job brings older rows up to date.
+  phoneticDone      Int       @default(0)
 
   @@unique([gtin, source])
   @@index([source])
@@ -293,4 +297,31 @@ model ReferenceSource {
   itemCount      Int       @default(0)
   /// JSON text: source-specific metadata (file names, dump date, attribution text, ...)
   metaJson       String?
+}
+
+/// The shop's OWN product catalog: what the shop calls a barcode, its unit of measure and consumer price, kept outside any
+/// count (Catalog mode, the "+" button, supplier price lists). It lives in the APP database so every backup carries it; the
+/// reference database holds a mirror (a LOCAL BarcodeReference row per item, GTINs only) for lookups and name search.
+model CatalogItem {
+  id            String   @id @default(cuid())
+  /// the normalized GTIN, or an internal `SC-` code (no barcode), or another shop code
+  barcode       String   @unique
+  name          String
+  /// "1/N"; null for an item imported without a unit
+  unitLabel     String?
+  /// consumer price in agorot; null for an item imported without a price
+  priceAgorot   Int?
+  /// true for a code the app made
+  internal      Boolean  @default(false)
+  /// SCAN | MANUAL | IMPORT
+  source        String
+  createdAt     DateTime @default(now())
+  /// snapshots (no relation): the catalog never blocks removing or renaming a user
+  createdById   String
+  createdByName String
+  updatedAt     DateTime
+  updatedByName String
+
+  @@index([createdAt])
+  @@index([name])
 }

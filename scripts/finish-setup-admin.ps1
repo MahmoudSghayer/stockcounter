@@ -9,8 +9,8 @@
 
     1. Wi-Fi network profile -> Private.
        Windows treats a "Public" network as untrusted and blocks incoming connections: phones cannot reach the app.
-    2. Firewall: inbound TCP 80 ("StockCounter HTTP") and 8443 ("StockCounter HTTPS"), Private profile only, from your own
-       subnet only (scripts\setup-firewall.ps1).
+    2. Firewall: inbound TCP 80 ("StockCounter HTTP") and 8443 ("StockCounter HTTPS"), and inbound UDP 5353 ("StockCounter mDNS",
+       the fixed name extramarket.local), Private profile only, from your own subnet only (scripts\setup-firewall.ps1).
     3. Firewall: the "Node.js JavaScript Runtime" allow rules of THIS PC's node.exe are narrowed from Private+Public to
        Private only. Before, any open Wi-Fi this laptop joined (a cafe) could reach the app. Rules of any OTHER program
        called node.exe (another tool's own copy) are left alone.
@@ -130,9 +130,9 @@ if ($SkipNetwork) {
 
 # --- 2. StockCounter firewall rules -------------------------------------------------------------------------------------------
 if ($SkipFirewall) {
-  Write-Step 2 'Firewall rules for ports 80 and 8443: skipped (-SkipFirewall)'
+  Write-Step 2 'Firewall rules for ports 80, 8443 and mDNS (UDP 5353): skipped (-SkipFirewall)'
 } else {
-  Write-Step 2 'Firewall: inbound TCP 80 and 8443, Private profile, local subnet only'
+  Write-Step 2 'Firewall: inbound TCP 80 and 8443 and UDP 5353 (mDNS), Private profile, local subnet only'
   & (Join-Path $PSScriptRoot 'setup-firewall.ps1') -WhatIf:$WhatIfPreference -Confirm:$false
 }
 

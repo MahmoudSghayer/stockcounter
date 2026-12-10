@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { isPlausibleScan, isValidGtin } from '@stockcounter/shared';
-import type { ProductDto, ScanFormat, ScanMethod, ScanUnknownResponse } from '@stockcounter/shared';
+import { isPlausibleScan, isValidGtin, splitWorkerCounts } from '@stockcounter/shared';
+import type { ProductDto, ScanFormat, ScanMethod, ScanUnknownResponse, WorkerCountDto } from '@stockcounter/shared';
 import { isApiError } from '../../api/client';
 import { newClientOpId } from '../../api/deviceId';
 import { qk } from '../../api/queryKeys';
@@ -17,6 +17,7 @@ import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { cn } from '../../components/ui/cn';
 import { useOfflineEngine, useOfflineState } from '../../offline/OfflineProvider';
+import { ManualAddSheet } from '../catalog/ManualAddSheet';
 import { scanApi } from './api';
 import { AndroidFlagCard } from './AndroidFlagCard';
 import { CameraErrorPanel } from './CameraErrorPanel';
@@ -36,6 +37,8 @@ interface FoundState {
   product: ProductDto;
   barcode: string;
   method: ScanMethod;
+  /** Every worker's own count of the product (the double-count note); undefined = not known, no note. */
+  workerCounts?: readonly WorkerCountDto[];
   /** The scan was made offline (resolved from the phone's copy): it is logged on the server together with its count. */
   offlineScan?: { clientOpId: string; barcode: string; method: ScanMethod; format?: ScanFormat; countedAt: string };
 }
@@ -52,6 +55,7 @@ interface FoundState {
  */
 export default function ScannerPage() {
   const { t } = useTranslation('scanner');
+  const { t: tCatalog } = useTranslation('catalog');
   const errorMessage = useErrorMessage();
   const queryClient = useQueryClient();
   const { data: session, isPending: sessionPending } = useActiveSession();
@@ -73,10 +77,12 @@ export default function ScannerPage() {
   const [unknown, setUnknown] = useState<{ scan: ScanUnknownResponse; method: ScanMethod } | null>(null);
   // An unknown barcode scanned with no connection: saved with a count for identifying later.
   const [offlineUnknown, setOfflineUnknown] = useState<{ barcode: string; method: ScanMethod; format?: ScanFormat } | null>(null);
+  // The "+" button: add a product by hand (no barcode needed); it goes into this count AND the shop's catalog.
+  const [manualOpen, setManualOpen] = useState(false);
   const [flash, setFlash] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
-  const sheetOpen = found !== null || unknown !== null || offlineUnknown !== null;
+  const sheetOpen = found !== null || unknown !== null || offlineUnknown !== null || manualOpen;
 
   // The success flash ("+1 · Beer · total 13") is short: it clears itself, and the scanner is simply ready for the next label.
   useEffect(() => {
@@ -96,6 +102,7 @@ export default function ScannerPage() {
           product: hit.product,
           barcode: hit.matchedBarcode,
           method,
+          workerCounts: engine.workerCountsOf(hit.product.id),
           offlineScan: { clientOpId: newClientOpId(), barcode, method, ...(format ? { format } : {}), countedAt: new Date().toISOString() },
         });
       } else if (!engine.hasCache()) {
@@ -124,7 +131,9 @@ export default function ScannerPage() {
       try {
         const result = await scanApi.scan({ clientOpId: newClientOpId(), barcode, method, ...(format ? { format } : {}) });
         lastCode.current = barcode;
-        if (result.status === 'FOUND') setFound({ product: result.product, barcode: result.matchedBarcode, method });
+        if (result.status === 'FOUND') {
+          setFound({ product: result.product, barcode: result.matchedBarcode, method, ...(result.workerCounts ? { workerCounts: result.workerCounts } : {}) });
+        }
         else setUnknown({ scan: result, method });
       } catch (err) {
         if (engine && isApiError(err, 'NETWORK')) {
@@ -313,6 +322,11 @@ export default function ScannerPage() {
         </div>
       ) : null}
 
+      <Button size="lg" variant="secondary" onClick={() => setManualOpen(true)} disabled={offline} data-testid="scanner-add-button">
+        <Icon name="plus" />
+        {tCatalog('add')}
+      </Button>
+
       {/* The scanner-gun field: always focused (also on plain http, where there is no live camera), a Bluetooth/USB scanner types into it. */}
       <ScanField onScan={onFieldScan} holdFocus={sheetOpen} focusSignal={message} />
 
@@ -332,6 +346,7 @@ export default function ScannerPage() {
         open={found !== null}
         product={found?.product ?? null}
         scannedBarcode={found?.barcode}
+        workerNote={found?.workerCounts ? splitWorkerCounts(found.workerCounts, engine?.userId) : undefined}
         method={found?.method ?? 'CAMERA'}
         onClose={closeSheets}
         onApplied={(result) =>
@@ -361,6 +376,18 @@ export default function ScannerPage() {
           }}
         />
       ) : null}
+
+      <ManualAddSheet
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        context="count"
+        onSaved={({ item, product }) => {
+          setManualOpen(false);
+          // Straight to the quantity panel of the product that was just created in the count.
+          if (product) setFound({ product, barcode: item.barcode, method: 'MANUAL' });
+        }}
+        onOpenProduct={(product) => setFound({ product, barcode: product.primaryBarcode, method: 'MANUAL' })}
+      />
 
       {unknown ? (
         <UnknownProductSheet

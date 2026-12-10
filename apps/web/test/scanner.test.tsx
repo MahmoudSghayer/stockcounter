@@ -5,12 +5,13 @@ import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFERENCE_ATTRIBUTIONS } from '@stockcounter/shared';
-import type { HistorySuggestion, ProductDto, ReferenceHit, ScanUnknownResponse } from '@stockcounter/shared';
+import type { CatalogItemDto, HistorySuggestion, ProductDto, ReferenceHit, ScanUnknownResponse } from '@stockcounter/shared';
 import { ApiError } from '../src/api/client';
 import { productsApi } from '../src/api/products';
 import { useActiveSession } from '../src/api/sessions';
 import { CameraErrorPanel } from '../src/features/scanner/CameraErrorPanel';
 import ScannerPage from '../src/features/scanner/ScannerPage';
+import { catalogApi } from '../src/features/catalog/api';
 import { UnknownProductSheet } from '../src/features/scanner/UnknownProductSheet';
 import { scanApi } from '../src/features/scanner/api';
 import { useScanLoop } from '../src/features/scanner/useScanLoop';
@@ -100,7 +101,32 @@ const referenceHit: ReferenceHit = {
   live: false,
 };
 
+function catalogItem(barcode: string, name: string): CatalogItemDto {
+  return {
+    id: 'c1',
+    barcode,
+    name,
+    unitLabel: '1/1',
+    priceAgorot: 500,
+    internal: false,
+    source: 'SCAN',
+    createdAt: '2026-12-10T08:00:00.000Z',
+    createdByName: 'Dana',
+    updatedAt: '2026-12-10T08:00:00.000Z',
+    updatedByName: 'Dana',
+  };
+}
+
+/** The new-product form types a name: the name suggestions are not what these tests are about. */
+function quietSuggestions() {
+  vi.spyOn(catalogApi, 'suggest').mockResolvedValue({ suggestions: [] });
+}
+
+const priceField = () => screen.getByTestId<HTMLInputElement>('catalog-price');
+const nameField = () => screen.getByTestId<HTMLInputElement>('catalog-name');
+
 function openSheet(scan: ScanUnknownResponse, onCreated = vi.fn()) {
+  quietSuggestions();
   const onClose = vi.fn();
   renderWithProviders(<UnknownProductSheet scan={scan} method="CAMERA" onClose={onClose} onCreated={onCreated} />);
   return { onClose, onCreated };
@@ -162,62 +188,86 @@ describe('CameraErrorPanel', () => {
   });
 });
 
-describe('UnknownProductSheet: suggestions first', () => {
-  it('history: shows the earlier product and its session, and prefills name AND price (the owner\'s own data)', async () => {
-    openSheet(unknownScan({ history }));
-    expect(screen.getByText('Olive Oil 1L')).toBeTruthy();
-    expect(screen.getByText(/Spring count/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Use these details' }));
-    expect(screen.getByLabelText<HTMLInputElement>('Product name').value).toBe('Olive Oil 1L');
-    expect(screen.getByLabelText<HTMLInputElement>(/Price per unit/).value).toBe('35.90');
+describe('UnknownProductSheet: the one shared new-product form', () => {
+  it('opens at once (no chooser step) with the barcode locked; nothing is saved until name, unit and price are all filled', async () => {
+    const create = vi.spyOn(catalogApi, 'create');
+    openSheet(unknownScan());
+    expect(screen.getByRole('heading', { name: 'New product' })).toBeTruthy();
+    expect(screen.getByTestId('catalog-form')).toBeTruthy();
+    expect(screen.getByText('5901234123457')).toBeTruthy();
+    expect(screen.queryByTestId('catalog-barcode')).toBeNull(); // scanned: it cannot be changed here
+    expect(screen.queryByRole('button', { name: 'Enter the details by hand' })).toBeNull();
+
+    await userEvent.click(screen.getByTestId('catalog-save'));
+    expect(await screen.findByText('Type the product name')).toBeTruthy();
+    expect(screen.getByText(/Choose a unit of measure/)).toBeTruthy();
+    expect(screen.getByText(/Type a valid price/)).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it('reference data: attribution is shown, the name is prefilled, the PRICE STAYS EMPTY and the retail price is only a hint', async () => {
+  it('history: the earlier product fills name AND price (the owner\'s own data) and says which count it came from', () => {
+    openSheet(unknownScan({ history }));
+    expect(nameField().value).toBe('Olive Oil 1L');
+    expect(priceField().value).toBe('35.90');
+    expect(screen.getByText(/Spring count/)).toBeTruthy();
+  });
+
+  it('reference data: attribution is shown, the name is prefilled, the PRICE STAYS EMPTY and the retail price is only a hint', () => {
     openSheet(unknownScan({ reference: [referenceHit] }));
     expect(screen.getByRole('link', { name: /Open Food Facts/ }).getAttribute('href')).toBe('https://world.openfoodfacts.org');
-    expect(screen.getByText(/Shelf price \(a hint only\): .*12\.90/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Use this name' }));
-    expect(screen.getByLabelText<HTMLInputElement>('Product name').value).toBe('Kleenex Tissues 100 100 pcs');
-    expect(screen.getByLabelText<HTMLInputElement>(/Price per unit/).value).toBe('');
+    expect(nameField().value).toBe('Kleenex Tissues 100 100 pcs');
+    expect(priceField().value).toBe('');
     expect(screen.getByText(/Shelf price \(a hint only\): .*12\.90/)).toBeTruthy();
   });
 
-  it('a former pack barcode no longer offers pack linking: only the details are reused, the price stays a hint, and a plain product is created', async () => {
+  it('several suggestions are chips: choosing one fills the name, the unit and price stay the person\'s', async () => {
+    const other: ReferenceHit = { ...referenceHit, source: 'PRICE_FILE', name: 'Facial tissues', brand: undefined, sizeText: undefined, attribution: { label: 'Price files' } };
+    openSheet(unknownScan({ history, reference: [referenceHit, other] }));
+    await userEvent.click(screen.getByRole('button', { name: 'Facial tissues' }));
+    expect(nameField().value).toBe('Facial tissues');
+    expect(priceField().value).toBe('');
+  });
+
+  it('a former pack barcode no longer offers pack linking: only the details are reused, the price stays a hint', () => {
     const beer = product();
     const packHistory: HistorySuggestion = { ...history, name: 'Beer 330ml', unitsPerScan: 6, packLabel: '6-pack', primaryBarcode: beer.primaryBarcode, currentSessionProduct: beer };
     openSheet(unknownScan({ history: packHistory }));
-
     expect(screen.queryByRole('button', { name: /Link as a pack/ })).toBeNull();
     expect(screen.getByText(/This used to be a pack barcode of 6 units/)).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Use these details' }));
-    expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByText('Product type')).toBeNull();
-    expect(screen.getByLabelText<HTMLInputElement>('Product name').value).toBe('Beer 330ml');
-    expect(screen.getByLabelText<HTMLInputElement>(/Price per unit/).value).toBe(''); // the unit price of ANOTHER product: a hint only
+    expect(nameField().value).toBe('Beer 330ml');
+    expect(priceField().value).toBe(''); // the unit price of ANOTHER product: a hint only
     expect(screen.getByText(/Earlier price/)).toBeTruthy();
   });
 
-  it('there is no photo and no AI step: the choices are the suggestions and typing the name', () => {
+  it('there is no photo and no AI step', () => {
     openSheet(unknownScan({ history }));
-    expect(screen.getByText('Olive Oil 1L')).toBeTruthy(); // the earlier-session suggestion
     expect(screen.queryByText(/photo|camera|recognis/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /photo|camera/i })).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Enter the details by hand' })).toBeTruthy();
   });
-});
 
-describe('UnknownProductSheet: creating the product', () => {
-  it('creating a product that somebody else just added opens that product instead', async () => {
-    const existing = product({ id: 'p7', primaryBarcode: '5901234123457' });
-    vi.spyOn(productsApi, 'create').mockRejectedValue(new ApiError(409, 'DUPLICATE_BARCODE', 'exists'));
-    vi.spyOn(scanApi, 'findByBarcode').mockResolvedValue({ product: existing, unitsPerScan: 1, matchedBarcode: '5901234123457' });
+  it('saving creates the product in the count AND the catalog (one request), then hands over to the quantity step', async () => {
+    const created = product({ id: 'p9', name: 'Milk', primaryBarcode: '5901234123457', barcodes: [{ id: 'b9', barcode: '5901234123457', unitsPerScan: 1, label: null }] });
+    const create = vi.spyOn(catalogApi, 'create').mockResolvedValue({ item: catalogItem('5901234123457', 'Milk'), product: created });
     const { onCreated } = openSheet(unknownScan());
-    await userEvent.click(screen.getByRole('button', { name: 'Enter the details by hand' }));
-    await userEvent.type(screen.getByLabelText('Product name'), 'Milk');
-    await userEvent.type(screen.getByLabelText(/Price per unit/), '5');
+    await userEvent.type(nameField(), 'Milk');
+    await userEvent.type(priceField(), '5');
     await userEvent.click(screen.getByRole('button', { name: /^1\/1/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save product' }));
+    await userEvent.click(screen.getByTestId('catalog-save'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ product: created, barcode: '5901234123457' }));
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ barcode: '5901234123457', name: 'Milk', unitLabel: '1/1', priceAgorot: 500, addToCount: true, source: 'SCAN', method: 'CAMERA' });
+  });
+
+  it('creating a product that somebody else just added to the count opens that product instead', async () => {
+    const existing = product({ id: 'p7', primaryBarcode: '5901234123457' });
+    vi.spyOn(catalogApi, 'create').mockRejectedValue(new ApiError(409, 'DUPLICATE_BARCODE', 'exists', { barcode: '5901234123457', existing: null, product: existing }));
+    const { onCreated } = openSheet(unknownScan());
+    await userEvent.type(nameField(), 'Milk');
+    await userEvent.type(priceField(), '5');
+    await userEvent.click(screen.getByRole('button', { name: /^1\/1/ }));
+    await userEvent.click(screen.getByTestId('catalog-save'));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ product: existing, barcode: '5901234123457' }));
   });
 });
@@ -455,19 +505,21 @@ describe('ScannerPage: the quantity panel opens by itself after a scan', () => {
   });
 
   it('an unknown barcode: creating the product goes STRAIGHT into the same panel (the form never asks for a quantity)', async () => {
+    quietSuggestions();
     vi.spyOn(scanApi, 'scan').mockResolvedValue(unknownScan());
     const created = product({ id: 'p9', name: 'Milk', quantity: 0, valueAgorot: 0, primaryBarcode: UNIT, barcodes: [{ id: 'b9', barcode: UNIT, unitsPerScan: 1, label: null }] });
-    vi.spyOn(productsApi, 'create').mockResolvedValue({ product: created, replayed: false });
+    vi.spyOn(catalogApi, 'create').mockResolvedValue({ item: catalogItem(UNIT, 'Milk'), product: created });
     const apply = vi.spyOn(productsApi, 'applyQuantity').mockResolvedValue(answer(created, 1));
     renderWithProviders(<ScannerPage />);
     await lookUp(UNIT);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Enter the details by hand' }));
+    // the unknown barcode opens the same new-product form by itself: no extra step
+    expect(await screen.findByTestId('catalog-form')).toBeTruthy();
     expect(screen.queryByLabelText(/quantity/i)).toBeNull();
-    await userEvent.type(screen.getByLabelText('Product name'), 'Milk');
-    await userEvent.type(screen.getByLabelText(/Price per unit/), '5');
+    await userEvent.type(nameField(), 'Milk');
+    await userEvent.type(priceField(), '5');
     await userEvent.click(screen.getByRole('button', { name: /^1\/1/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save product' }));
+    await userEvent.click(screen.getByTestId('catalog-save'));
 
     expect(await screen.findByTestId('quick-panel')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Milk' })).toBeTruthy();
@@ -513,6 +565,7 @@ describe('ScannerPage', () => {
 
   it('a scanner read (fast keys + Enter) runs the normal scan flow; typing + Look up works too', async () => {
     insecureAddress();
+    quietSuggestions();
     const scan = vi.spyOn(scanApi, 'scan').mockResolvedValue(unknownScan({ history }));
     renderWithProviders(<ScannerPage />);
 
@@ -521,7 +574,7 @@ describe('ScannerPage', () => {
     expect(scan).toHaveBeenCalledTimes(1);
     expect(scan).toHaveBeenCalledWith(expect.objectContaining({ barcode: '5901234123457', method: 'MANUAL' }));
     expect(typeof scan.mock.calls[0]?.[0].clientOpId).toBe('string');
-    expect(screen.getByText('Olive Oil 1L')).toBeTruthy();
+    expect(nameField().value).toBe('Olive Oil 1L'); // the earlier count's name fills the form
     expect(screen.queryByRole('button', { name: /photo/i })).toBeNull(); // no AI photo step either
 
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' })); // close the sheet

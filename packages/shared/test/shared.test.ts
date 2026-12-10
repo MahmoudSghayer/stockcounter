@@ -17,7 +17,7 @@ import {
 } from '../src/index.js';
 
 describe('AuditAction (frozen list)', () => {
-  it('contains exactly the 35 actions from ARCHITECTURE.md (32 + the trash and restart amendment)', () => {
+  it('contains exactly the 40 actions (the 36 of ARCHITECTURE.md and its amendments + the four catalog actions)', () => {
     expect([...AUDIT_ACTIONS].sort()).toEqual(
       [
         'LOGIN', 'LOGIN_FAILED', 'LOGOUT', 'USER_CREATE', 'USER_UPDATE', 'USER_ACTIVATE',
@@ -27,10 +27,11 @@ describe('AuditAction (frozen list)', () => {
         'PACK_LINK_REMOVE', 'QTY_ADD', 'QTY_REMOVE', 'QTY_SET', 'QTY_CORRECTION',
         'AI_RECOGNITION', 'EXCEL_IMPORT', 'IMPORT_PRODUCT_CREATE', 'IMPORT_PRODUCT_UPDATE',
         'EXCEL_EXPORT', 'REPORT_EXPORT', 'BACKUP_CREATE', 'BACKUP_RESTORE', 'SETTINGS_CHANGE',
-        'SESSION_DELETE', 'SESSION_RESTORE', 'SERVER_RESTART',
+        'SESSION_DELETE', 'SESSION_RESTORE', 'SERVER_RESTART', 'DOUBLE_COUNT_REVIEWED',
+        'CATALOG_ADD', 'CATALOG_EDIT', 'CATALOG_DELETE', 'CATALOG_IMPORT',
       ].sort(),
     );
-    expect(AUDIT_ACTIONS).toHaveLength(35);
+    expect(AUDIT_ACTIONS).toHaveLength(40);
   });
 
   it('puts every action in exactly one category', () => {

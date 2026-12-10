@@ -36,7 +36,8 @@
     "QUANTITY": "Quantity",
     "AI": "AI recognition",
     "EXCEL": "Excel and reports",
-    "ADMIN": "Administration"
+    "ADMIN": "Administration",
+    "CATALOG": "Catalog"
   },
   "actions": {
     "LOGIN": "Login",
@@ -73,7 +74,12 @@
     "BACKUP_CREATE": "Backup created",
     "BACKUP_RESTORE": "Backup restored",
     "SETTINGS_CHANGE": "Settings changed",
-    "SERVER_RESTART": "Server restarted"
+    "SERVER_RESTART": "Server restarted",
+    "DOUBLE_COUNT_REVIEWED": "Double-count review",
+    "CATALOG_ADD": "Added to catalog",
+    "CATALOG_EDIT": "Catalog edit",
+    "CATALOG_DELETE": "Deleted from catalog",
+    "CATALOG_IMPORT": "Barcode list import"
   },
   "methods": {
     "CAMERA": "camera",

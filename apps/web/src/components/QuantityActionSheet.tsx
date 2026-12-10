@@ -8,6 +8,7 @@ import type {
   ProductDto,
   QuantityOperationResponse,
   VersionConflictDetails,
+  WorkerCountSplit,
 } from '@stockcounter/shared';
 import { isApiError } from '../api/client';
 import { newClientOpId } from '../api/deviceId';
@@ -67,6 +68,11 @@ export interface QuantityActionSheetProps {
    * Default false: the classic menu (product pages).
    */
   quick?: boolean;
+  /**
+   * Double-count warning (the scanner's panel): what the other workers and this worker counted of the product so far.
+   * Only shown when somebody else counted it; it never blocks the count. Absent = not known (offline without data): no note.
+   */
+  workerNote?: WorkerCountSplit | undefined;
 }
 
 function parseCount(text: string): number | null {
@@ -161,6 +167,7 @@ function QuantityActionSheetBody({
   queue,
   submit = productsApi.applyQuantity,
   quick = false,
+  workerNote,
 }: Omit<QuantityActionSheetProps, 'open' | 'product'> & { product: ProductDto }) {
   const { t, i18n } = useTranslation('components');
   const errorMessage = useErrorMessage();
@@ -480,6 +487,22 @@ function QuantityActionSheetBody({
               <p role="status" data-testid="offline-banner" className="rounded-2xl bg-amber-50 p-3 text-sm font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
                 {t('quantity.offline.banner')}
               </p>
+            ) : null}
+            {/* Somebody else already counted this product: a note, never a block. Their count and the worker's own stay separate. */}
+            {workerNote && workerNote.others.length > 0 ? (
+              <div role="status" data-testid="double-count-note" className="space-y-1 rounded-2xl border-2 border-amber-400 bg-amber-50 p-3 text-amber-900 dark:border-amber-500 dark:bg-amber-950/50 dark:text-amber-100">
+                <p className="flex items-start gap-2 text-base font-extrabold">
+                  <Icon name="alert" className="mt-0.5 size-5 shrink-0" />
+                  <span dir="auto">
+                    {workerNote.others.length === 1
+                      ? t('quantity.double.one', { name: workerNote.others[0]!.name, count: workerNote.others[0]!.quantity })
+                      : t('quantity.double.many', { list: workerNote.others.map((o) => `${o.name} ${o.quantity}`).join(' · ') })}
+                  </span>
+                </p>
+                <p className="text-sm font-semibold" data-testid="double-count-mine">
+                  {t('quantity.double.mine', { count: workerNote.mine + pendingDelta })}
+                </p>
+              </div>
             ) : null}
             {/* One tap = +1 (a pack barcode: +1 pack). Nothing is added until this is tapped. */}
             <button

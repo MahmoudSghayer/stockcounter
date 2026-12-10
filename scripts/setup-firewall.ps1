@@ -1,13 +1,17 @@
 <#
 .SYNOPSIS
-  Lets the phones on your Wi-Fi reach StockCounter: inbound Windows Firewall rules for the web ports, for the
-  PRIVATE network profile only.
+  Lets the phones on your Wi-Fi reach StockCounter: inbound Windows Firewall rules for the web ports and for the
+  fixed name (multicast DNS), for the PRIVATE network profile only.
 
 .DESCRIPTION
   Creates (or replaces) inbound TCP rules:
     "StockCounter HTTP"              the app on plain HTTP, the address phones open: HTTP_PORT from .env (default 80)
     "StockCounter HTTPS"             the optional HTTPS listener, HTTPS_PORT from .env (default 8443)
     "StockCounter certificate page"  only when HTTP_HELPER_PORT is set in .env (the helper is OFF by default)
+  and one inbound UDP rule:
+    "StockCounter mDNS"              UDP 5353, so phones can ask for the fixed name extramarket.local (multicast DNS).
+                                     (The Node.js rules Windows makes for node.exe usually allow it already; this one does not
+                                     depend on them.)
   They apply to the Private profile only (so they do nothing on a Public network such as a cafe) and, by default,
   only to addresses on your local subnet.
 
@@ -79,11 +83,13 @@ if ($HttpPort -le 0) {
 $HelperPort = Get-PortSetting $HelperPort 'HTTP_HELPER_PORT' 0   # off unless HTTP_HELPER_PORT is set
 
 $rules = @()
-if ($HttpPort -gt 0) { $rules += @{ Name = 'StockCounter HTTP'; Port = $HttpPort; Description = 'StockCounter app (plain HTTP, the address phones open) for phones on the private network' } }
-$rules += @{ Name = 'StockCounter HTTPS'; Port = $HttpsPort; Description = 'StockCounter app (optional HTTPS) for phones on the private network' }
-if ($HelperPort -gt 0) { $rules += @{ Name = 'StockCounter certificate page'; Port = $HelperPort; Description = 'StockCounter certificate download page (plain HTTP) for phones on the private network' } }
+if ($HttpPort -gt 0) { $rules += @{ Name = 'StockCounter HTTP'; Protocol = 'TCP'; Port = $HttpPort; Description = 'StockCounter app (plain HTTP, the address phones open) for phones on the private network' } }
+$rules += @{ Name = 'StockCounter HTTPS'; Protocol = 'TCP'; Port = $HttpsPort; Description = 'StockCounter app (optional HTTPS) for phones on the private network' }
+if ($HelperPort -gt 0) { $rules += @{ Name = 'StockCounter certificate page'; Protocol = 'TCP'; Port = $HelperPort; Description = 'StockCounter certificate download page (plain HTTP) for phones on the private network' } }
+# Multicast DNS: phones ask "who is extramarket.local?" on 224.0.0.251:5353; the server answers (apps/server/src/network).
+$rules += @{ Name = 'StockCounter mDNS'; Protocol = 'UDP'; Port = 5353; Description = 'StockCounter fixed name extramarket.local (multicast DNS) for phones on the private network' }
 # -Remove also cleans up rules an older version of this script made.
-$allNames = @('StockCounter HTTP', 'StockCounter HTTPS', 'StockCounter certificate page')
+$allNames = @('StockCounter HTTP', 'StockCounter HTTPS', 'StockCounter certificate page', 'StockCounter mDNS')
 
 if (-not (Test-Elevated)) {
   if ($WhatIfPreference) {
@@ -118,10 +124,10 @@ if ($Remove) {
 
 foreach ($rule in $rules) {
   $existing = Get-NetFirewallRule -DisplayName $rule.Name -ErrorAction SilentlyContinue
-  Write-Host ("Rule '{0}': inbound TCP {1}, Private profile only, from {2}" -f $rule.Name, $rule.Port, $RemoteAddress)
-  if ($PSCmdlet.ShouldProcess("firewall rule '$($rule.Name)' (inbound TCP $($rule.Port), Private profile, $RemoteAddress)", $(if ($existing) { 'Replace' } else { 'Create' }))) {
+  Write-Host ("Rule '{0}': inbound {1} {2}, Private profile only, from {3}" -f $rule.Name, $rule.Protocol, $rule.Port, $RemoteAddress)
+  if ($PSCmdlet.ShouldProcess("firewall rule '$($rule.Name)' (inbound $($rule.Protocol) $($rule.Port), Private profile, $RemoteAddress)", $(if ($existing) { 'Replace' } else { 'Create' }))) {
     if ($existing) { $existing | Remove-NetFirewallRule }
-    New-NetFirewallRule -DisplayName $rule.Name -Description $rule.Description -Direction Inbound -Action Allow -Protocol TCP `
+    New-NetFirewallRule -DisplayName $rule.Name -Description $rule.Description -Direction Inbound -Action Allow -Protocol $rule.Protocol `
       -LocalPort $rule.Port -Profile Private -RemoteAddress $RemoteAddress | Out-Null
     Write-Host "Created '$($rule.Name)'." -ForegroundColor Green
   }

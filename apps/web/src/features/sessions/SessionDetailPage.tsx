@@ -14,6 +14,7 @@ import { useSession } from './api';
 import type { SessionTransition } from './api';
 import { CreateSessionSheet } from './CreateSessionSheet';
 import { DeleteSessionSheet } from './DeleteSessionSheet';
+import { DoubleCountBadge, DoubleCountsSection } from './DoubleCountsSection';
 import { SessionTotals } from './SessionListPage';
 import { StatusBadge } from './StatusBadge';
 import { TransitionSheet } from './TransitionSheet';
@@ -60,6 +61,7 @@ function SessionDetail({ session }: { session: CountSessionDto }) {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-bold">{session.name}</h1>
           <StatusBadge status={session.status} />
+          {isAdmin ? <DoubleCountBadge sessionId={session.id} /> : null}
         </div>
         <p className="text-slate-600 dark:text-slate-300">
           {t('detail.startedBy', { name: session.createdByName ?? '—', date: fmt.dateTime(session.startedAt) })}
@@ -124,6 +126,8 @@ function SessionDetail({ session }: { session: CountSessionDto }) {
           </Link>
         </Notice>
       ) : null}
+
+      {isAdmin ? <DoubleCountsSection sessionId={session.id} /> : null}
 
       <section aria-labelledby="session-products" className="space-y-3">
         <h2 id="session-products" className="text-xl font-bold">

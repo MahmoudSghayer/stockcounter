@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { clientOpIdSchema } from './common.js';
+import type { WorkerCountDto } from './double-count.js';
 import { barcodeSchema, countedAtSchema } from './products.js';
 import type { ProductDto, ProductKind } from './products.js';
 import type { ReferenceHit } from './reference.js';
+import type { CatalogSuggestion } from './catalog.js';
 
 /**
  * OWNED BY WAVE 2 / SESSION A (Scanner + AI): scan request/response contract for `POST /api/scan`
@@ -74,6 +76,11 @@ export type ReferenceStatus = (typeof REFERENCE_STATUSES)[number];
 export interface ScanSuggestions {
   /** Step 2 of the lookup order (past sessions). */
   history: HistorySuggestion | null;
+  /**
+   * The shop's own catalog entry for this barcode (name, unit and price the shop already chose). The new-product form opens
+   * prefilled from it, so the worker only confirms. Null when the catalog does not have the barcode.
+   */
+  catalog?: CatalogSuggestion | null;
   /** Steps 3-5: local reference table, live BarcodeOfIsrael, live WizStore. Suggestions only; the retail price is a hint. */
   reference: ReferenceHit[];
   /** SKIPPED = the barcode is not a valid GTIN (shop-internal code), so nothing was looked up. */
@@ -91,6 +98,8 @@ export interface ScanFoundResponse {
   matchedBarcode: string;
   /** The BARCODE_SCAN audit event. */
   eventId: string;
+  /** Every worker's own count of this product in the active session (the double-count note). Absent from an older server. */
+  workerCounts?: WorkerCountDto[];
   replayed?: boolean;
 }
 

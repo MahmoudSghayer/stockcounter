@@ -149,6 +149,8 @@ export interface ReferenceHit {
   /** Shelf price hint in agorot. NEVER prefill an inventory unit price with it. */
   retailPriceAgorot?: number;
   chainName?: string;
+  /** The shop's own unit of measure "1/N" (only LOCAL hits that come from the shop's catalog carry it). */
+  unitLabel?: string;
   attribution: ReferenceAttribution;
   /** true = fetched from a live API just now, false = read from the local table. */
   live: boolean;
@@ -164,6 +166,7 @@ export const referenceHitSchema = z.object({
   sizeText: z.string().optional(),
   retailPriceAgorot: z.number().int().min(0).optional(),
   chainName: z.string().optional(),
+  unitLabel: z.string().optional(),
   attribution: referenceAttributionSchema,
   live: z.boolean(),
 });

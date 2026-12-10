@@ -45,11 +45,18 @@ export const AUDIT_ACTIONS = [
   'IMPORT_PRODUCT_UPDATE',
   'EXCEL_EXPORT',
   'REPORT_EXPORT',
+  // The shop's own product catalog (no count involved)
+  'CATALOG_ADD',
+  'CATALOG_EDIT',
+  'CATALOG_DELETE',
+  'CATALOG_IMPORT',
   // Admin
   'BACKUP_CREATE',
   'BACKUP_RESTORE',
   'SETTINGS_CHANGE',
   'SERVER_RESTART',
+  // An admin marked a product that two workers counted as checked (or took the mark away). Never changes a quantity.
+  'DOUBLE_COUNT_REVIEWED',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -78,7 +85,8 @@ export const AUDIT_ACTION_CATEGORIES = {
     'EXCEL_EXPORT',
     'REPORT_EXPORT',
   ],
-  ADMIN: ['BACKUP_CREATE', 'BACKUP_RESTORE', 'SETTINGS_CHANGE', 'SERVER_RESTART'],
+  CATALOG: ['CATALOG_ADD', 'CATALOG_EDIT', 'CATALOG_DELETE', 'CATALOG_IMPORT'],
+  ADMIN: ['BACKUP_CREATE', 'BACKUP_RESTORE', 'SETTINGS_CHANGE', 'SERVER_RESTART', 'DOUBLE_COUNT_REVIEWED'],
 } as const satisfies Record<string, readonly AuditAction[]>;
 
 export type AuditActionCategory = keyof typeof AUDIT_ACTION_CATEGORIES;

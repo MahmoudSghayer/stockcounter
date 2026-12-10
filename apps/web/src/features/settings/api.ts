@@ -4,6 +4,7 @@ import type {
   BackupListResponse,
   BackupStatusDto,
   CreateBackupResponse,
+  NetworkStatusResponse,
   PatchSettingsInput,
   PatchSettingsResponse,
   RestartAvailabilityResponse,
@@ -16,6 +17,7 @@ import { api } from '../../api/client';
 export const settingsKeys = {
   settings: ['settings'] as const,
   backups: ['backups'] as const,
+  network: ['settings', 'network'] as const,
   inspect: (file: string) => ['backups', 'inspect', file] as const,
 };
 
@@ -32,7 +34,18 @@ export function usePatchSettings() {
       queryClient.setQueryData<SettingsResponse>(settingsKeys.settings, settings);
       // the backup status shows the schedule, the AI status shows the model
       void queryClient.invalidateQueries({ queryKey: settingsKeys.backups });
+      // the fixed phone name: a new name or the switch changes its status at once
+      void queryClient.invalidateQueries({ queryKey: settingsKeys.network });
     },
+  });
+}
+
+/** The fixed phone name (extramarket.local): status, addresses, what phones open. Re-read every few seconds (it follows the network). */
+export function useNetworkStatus() {
+  return useQuery({
+    queryKey: settingsKeys.network,
+    queryFn: () => api.get<NetworkStatusResponse>('/settings/network'),
+    refetchInterval: 5000,
   });
 }
 

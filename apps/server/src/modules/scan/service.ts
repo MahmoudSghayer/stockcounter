@@ -14,6 +14,8 @@ import type { AppContext } from '../../context.js';
 import { runIdempotent } from '../../db/idempotency.js';
 import { countedAtMeta } from '../audit/counted-at.js';
 import { auditService } from '../audit/service.js';
+import { catalogSuggestion } from '../catalog/suggestion.js';
+import { workerCounts } from '../count-sessions/double-count.js';
 import { requireActiveSession } from '../count-sessions/service.js';
 import { productsService } from '../products/service.js';
 import { findHistorySuggestion } from './history.js';
@@ -33,7 +35,7 @@ interface ScanMarker {
   unitsPerScan: number | null;
 }
 
-async function lookupReference(
+export async function lookupReference(
   ctx: AppContext,
   gtin: string | null,
 ): Promise<{ hits: ReferenceHit[]; status: ReferenceStatus }> {
@@ -121,6 +123,8 @@ export async function scan(ctx: AppContext, actor: Actor, input: ScanInput): Pro
   if (marker.result === 'FOUND' && marker.productId && marker.matchedBarcode && marker.unitsPerScan) {
     // Fresh snapshot (a replay must not hand back an old quantity or version).
     const product = await productsService.getProduct(ctx.prisma, marker.productId);
+    // Every worker's own count of it: the scanner's panel warns when somebody else counted it too.
+    const counts = (await workerCounts(ctx.prisma, product.countSessionId, product.id))[product.id] ?? [];
     return {
       status: 'FOUND',
       barcode: input.barcode,
@@ -128,6 +132,7 @@ export async function scan(ctx: AppContext, actor: Actor, input: ScanInput): Pro
       unitsPerScan: marker.unitsPerScan,
       matchedBarcode: marker.matchedBarcode,
       eventId: marker.eventId,
+      workerCounts: counts,
       ...replayed,
     };
   }
@@ -135,11 +140,13 @@ export async function scan(ctx: AppContext, actor: Actor, input: ScanInput): Pro
   const gtin = normalizeGtin(input.barcode);
   const history = await findHistorySuggestion(ctx.prisma, variants, marker.countSessionId);
   const reference = await lookupReference(ctx, gtin);
+  // The shop's own catalog (name, unit and price it already chose): the new-product form opens prefilled from it.
+  const catalog = await catalogSuggestion(ctx.prisma, input.barcode);
   return {
     status: 'UNKNOWN',
     barcode: input.barcode,
     gtin,
-    suggestions: { history, reference: reference.hits, referenceStatus: reference.status },
+    suggestions: { history, catalog, reference: reference.hits, referenceStatus: reference.status },
     eventId: marker.eventId,
     ...replayed,
   };

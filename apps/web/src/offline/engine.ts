@@ -7,6 +7,8 @@ import type {
   ScanMethod,
   ScanRequest,
   ScanResponse,
+  WorkerCountDto,
+  WorkerCountsByProduct,
 } from '@stockcounter/shared';
 import { ApiError } from '../api/client';
 import { newClientOpId, randomId } from '../api/deviceId';
@@ -125,13 +127,16 @@ function describeError(error: unknown, now: number): OpError {
 export class OfflineEngine {
   private readonly store: OfflineStore;
   private readonly api: EngineApi;
-  private readonly userId: string;
+  /** The signed-in user the queue and the copy belong to. */
+  readonly userId: string;
   private readonly now: () => number;
   private readonly lock: QueueLock;
   private readonly onSynced: (() => void) | undefined;
   private readonly id = randomId();
 
   private catalog = new Catalog();
+  /** Every worker's own count per product at the time of the copy (+ this phone's confirmed counts since): the offline double-count note. */
+  private workerCounts: WorkerCountsByProduct = {};
   private snapshot: EngineState;
   private readonly listeners = new Set<() => void>();
   private flushing: Promise<void> | null = null;
@@ -208,6 +213,7 @@ export class OfflineEngine {
     const cached = await this.store.loadCache();
     if (cached) {
       this.catalog = new Catalog(cached.products);
+      this.workerCounts = cached.workerCounts ?? {};
       this.update({ cache: { countSessionId: cached.meta.countSessionId, productCount: this.catalog.size, savedAt: cached.meta.savedAt } });
     }
     await this.reloadOps();
@@ -293,6 +299,22 @@ export class OfflineEngine {
     return this.catalog.lookup(barcode);
   }
 
+  /** Who counted the product so far, from the phone's copy (empty when nobody did or the copy has no such data). */
+  workerCountsOf(productId: string): readonly WorkerCountDto[] {
+    return this.workerCounts[productId] ?? [];
+  }
+
+  /** This user's own confirmed count changes the copy at once, so the next offline note shows it. */
+  private bumpOwnCount(productId: string, qtyDelta: number): void {
+    if (qtyDelta === 0) return;
+    const list = [...(this.workerCounts[productId] ?? [])];
+    const index = list.findIndex((entry) => entry.userId === this.userId);
+    const lastAt = new Date(this.now()).toISOString();
+    if (index >= 0) list[index] = { ...list[index]!, quantity: list[index]!.quantity + qtyDelta, lastAt };
+    else list.push({ userId: this.userId, name: '', quantity: qtyDelta, lastAt });
+    this.workerCounts = { ...this.workerCounts, [productId]: list };
+  }
+
   hasCache(): boolean {
     return this.snapshot.cache.countSessionId !== null && this.catalog.size > 0;
   }
@@ -322,8 +344,9 @@ export class OfflineEngine {
       try {
         const snap = await this.call(() => this.api.snapshot());
         const meta = { countSessionId: snap.countSessionId, savedAt: snap.generatedAt };
-        await this.store.replaceCache(meta, snap.products);
+        await this.store.replaceCache(meta, snap.products, snap.workerCounts);
         this.catalog = new Catalog(snap.products);
+        this.workerCounts = snap.workerCounts ?? {};
         this.update({ cache: { countSessionId: meta.countSessionId, productCount: this.catalog.size, savedAt: meta.savedAt } });
         await this.autoResolveIdentify();
       } catch {
@@ -367,6 +390,7 @@ export class OfflineEngine {
       try {
         const response = await this.call(() => this.api.applyQuantity(product.id, body, REQUEST_TIMEOUT_MS));
         this.patchProduct(response.product);
+        this.bumpOwnCount(product.id, response.qtyDelta);
         return { queued: false, response };
       } catch (error) {
         if (!isNetworkError(error)) throw error;
@@ -579,6 +603,7 @@ export class OfflineEngine {
       const response = await this.call(() => this.api.applyQuantity(op.productId, op.body, REQUEST_TIMEOUT_MS));
       await this.store.confirmOp(op.clientOpId, response.product);
       this.catalog.put(response.product);
+      this.bumpOwnCount(op.productId, response.qtyDelta);
       return 'sent';
     } catch (error) {
       const kind = classify(error);

@@ -505,4 +505,39 @@ describe('the offline engine', () => {
       expect(engine.lookup(p1.primaryBarcode)).toBeNull();
     });
   });
+  it("keeps every worker's counts in the phone copy across a reload, and adds this user's own confirmed counts to it", async () => {
+    const server = new FakeServer([p1]);
+    server.workerCounts = { '1': [{ userId: 'u2', name: 'Dana', quantity: 24, lastAt: '2026-12-09T09:00:00.000Z' }, { userId: 'u1', name: 'Me', quantity: 6, lastAt: '2026-12-09T09:00:00.000Z' }] };
+    const first = await phone(server);
+    expect(first.engine.workerCountsOf('1')).toEqual([]); // nothing before the first copy
+    await first.engine.refreshCache();
+    expect(first.engine.workerCountsOf('1').map((w) => [w.name, w.quantity])).toEqual([['Dana', 24], ['Me', 6]]);
+    expect(first.engine.workerCountsOf('2')).toEqual([]);
+
+    // an online count of mine is part of "yours so far" at once (nothing to refresh before going offline)
+    const result = await first.engine.submitQuantity(p1, addBody('op-1', 2), { barcode: p1.primaryBarcode });
+    expect(result.queued).toBe(false);
+    expect(first.engine.workerCountsOf('1').find((w) => w.userId === 'u1')?.quantity).toBe(8);
+    expect(first.engine.workerCountsOf('1').find((w) => w.userId === 'u2')?.quantity).toBe(24);
+
+    // the page is reloaded while there is no connection: the sums come back from the store (as of the last full copy)
+    first.engine.dispose();
+    await first.engine.idle();
+    first.store.close();
+    open.splice(0);
+    goOffline(server, (await phone(server)).engine);
+    const reloaded = open[open.length - 1]!.engine!;
+    expect(reloaded.workerCountsOf('1').map((w) => [w.name, w.quantity])).toEqual([['Dana', 24], ['Me', 6]]);
+  });
+
+  it('a copy without sums (an older server, or made before this feature) answers an empty list', async () => {
+    const server = new FakeServer([p1]);
+    const { engine } = await phone(server);
+    await engine.refreshCache();
+    expect(engine.workerCountsOf('1')).toEqual([]);
+    const memory = createMemoryStore();
+    await memory.replaceCache({ countSessionId: 'sess-1', savedAt: 'x' }, [p1]);
+    expect(await memory.loadCache()).toMatchObject({ workerCounts: {} });
+  });
+
 });

@@ -1,4 +1,4 @@
-import type { ProductDto, QuantityOperationResponse, ScanRequest, ScanResponse } from '@stockcounter/shared';
+import type { ProductDto, QuantityOperationResponse, ScanRequest, ScanResponse, WorkerCountsByProduct } from '@stockcounter/shared';
 import { ApiError } from '../../src/api/client';
 import type { QuantityRequest } from '../../src/api/products';
 import type { EngineApi } from '../../src/offline/engine';
@@ -48,6 +48,8 @@ export class FakeServer {
   failWith = new Map<string, ApiError>();
   /** Answer 401 to everything. */
   unauthenticated = false;
+  /** What the snapshot says about who counted what (the double-count note). */
+  workerCounts: WorkerCountsByProduct = {};
 
   constructor(products: ProductDto[] = []) {
     for (const product of products) this.products.set(product.id, product);
@@ -77,6 +79,7 @@ export class FakeServer {
         countSessionId: this.activeSessionId,
         products: [...this.products.values()].map((p) => structuredClone(p)),
         generatedAt: '2026-12-09T09:00:00.000Z',
+        workerCounts: structuredClone(this.workerCounts),
       });
     },
     scan: (body: ScanRequest) => {

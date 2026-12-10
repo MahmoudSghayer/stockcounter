@@ -17,6 +17,21 @@ export function certificateIps(certPem: string): string[] {
     .map((entry) => entry.slice('IP Address:'.length).trim());
 }
 
+/** The DNS names a certificate names (e.g. `extramarket.local`), lower-case. */
+export function certificateDnsNames(certPem: string): string[] {
+  const san = new X509Certificate(certPem).subjectAltName ?? '';
+  return san
+    .split(/,\s*/)
+    .filter((entry) => entry.startsWith('DNS:'))
+    .map((entry) => entry.slice('DNS:'.length).trim().toLowerCase());
+}
+
+/** The wanted names the certificate does not name yet. */
+export function missingDnsNames(certPem: string, wanted: readonly string[]): string[] {
+  const named = new Set(certificateDnsNames(certPem));
+  return wanted.map((n) => n.toLowerCase()).filter((n) => !named.has(n));
+}
+
 /** The current addresses the certificate does not name yet. */
 export function missingIps(certPem: string, current: readonly string[]): string[] {
   const named = new Set(certificateIps(certPem));
@@ -27,6 +42,8 @@ export interface CertificateFollowOptions {
   config: Pick<AppConfig, 'tls' | 'certsDir'>;
   /** The addresses phones can reach this PC on. Default: the real adapters. */
   listIps?: () => string[];
+  /** Host names the certificate must name besides the PC's own (the fixed phone name, `extramarket.local`). Default: none. */
+  dnsNames?: () => string[];
   now?: () => Date;
   log: (message: string) => void;
   /** Called with the NEW certificate and key (PEM) after a re-issue: `server.setSecureContext({ cert, key })`. */
@@ -36,12 +53,12 @@ export interface CertificateFollowOptions {
 export interface CertificateCheck {
   /** The leaf was re-issued (and `reload` called). */
   reissued: boolean;
-  /** The addresses that were missing from the old certificate. */
+  /** The addresses and host names that were missing from the old certificate. */
   added: string[];
 }
 
 /**
- * The certificate follows the IP. When the PC has an address the server certificate does not name (a new Wi-Fi, an iPhone hotspot,
+ * The certificate follows the IP. When the PC has an address, or the fixed phone name, that the server certificate does not name (a new Wi-Fi, an iPhone hotspot,
  * a router that handed out another address), a phone would see a SECOND, different warning. So the leaf is re-issued from the
  * EXISTING local CA (the CA is never touched: phones that trust it keep trusting it) with the current addresses, and handed to the
  * running HTTPS server to use from the next connection on: no restart.
@@ -51,11 +68,13 @@ export function checkCertificate(options: CertificateFollowOptions): Certificate
   const none: CertificateCheck = { reissued: false, added: [] };
   if (!config.tls) return none;
   const current = (options.listIps ?? (() => listLanIPv4().map((a) => a.address)))();
+  const wantedNames = (options.dnsNames ?? (() => []))();
   if (current.length === 0) return none; // no network at the moment: nothing to name
 
   let added: string[];
   try {
-    added = missingIps(readFileSync(config.tls.certFile, 'utf8'), current);
+    const pem = readFileSync(config.tls.certFile, 'utf8');
+    added = [...missingIps(pem, current), ...missingDnsNames(pem, wantedNames)];
   } catch (error) {
     log(`[certs] cannot read the server certificate ${config.tls.certFile}: ${error instanceof Error ? error.message : String(error)}`);
     return none;
@@ -70,7 +89,7 @@ export function checkCertificate(options: CertificateFollowOptions): Certificate
   }
 
   try {
-    const result = ensureCertificates({ certsDir: config.certsDir, ips: current, ...(options.now ? { now: options.now() } : {}) });
+    const result = ensureCertificates({ certsDir: config.certsDir, ips: current, dnsNames: wantedNames, ...(options.now ? { now: options.now() } : {}) });
     options.reload(readFileSync(paths.serverCert, 'utf8'), readFileSync(paths.serverKey, 'utf8'));
     log(`[certs] the certificate did not name ${added.join(', ')}: re-issued from the existing local CA and loaded without a restart`);
     if (result.caCreated) log('[certs] WARNING: the local CA was missing or expired and was replaced: phones must trust the new one');

@@ -99,5 +99,19 @@
       "title": "Session not found",
       "description": "The link may be old."
     }
+  },
+  "doubleCounts": {
+    "title": "Counted by more than one worker",
+    "hint": "Products that two or more workers counted. Sometimes that is right (two shelves), sometimes a double count. Marking never changes a quantity: corrections are made on the product.",
+    "empty": "No product was counted by more than one worker.",
+    "product": "Product",
+    "workers": "Counted by",
+    "total": "Total",
+    "last": "Last count",
+    "reviewed": "Reviewed",
+    "markReviewed": "Mark reviewed",
+    "isReviewed": "Reviewed ✓",
+    "reviewedBy": "Reviewed by {{name}}",
+    "badgeLabel": "Counted by more than one worker: {{count}} to review"
   }
 }

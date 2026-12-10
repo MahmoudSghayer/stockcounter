@@ -15,6 +15,7 @@ const headingOf = (path: string, ns: string): string => (path === '/scanner' ? t
 // Admin-only screens: [route, namespace of its title]. A Worker gets the friendly "admins only" page for each.
 const ADMIN_ONLY = [
   ['/analytics', 'analytics'],
+  ['/live', 'live'],
   ['/users', 'users'],
   ['/settings', 'settings'],
   ['/excel', 'excel'],
@@ -44,8 +45,8 @@ describe('which screens a Worker sees', () => {
   it('the navigation model marks exactly these screens admin-only', () => {
     const worker = visibleNavItems('COUNTER').map((item) => item.id);
     const admin = visibleNavItems('ADMIN').map((item) => item.id);
-    expect(worker).toEqual(['dashboard', 'scanner', 'products', 'sessions']);
-    expect(admin).toEqual(['dashboard', 'scanner', 'products', 'sessions', 'activity', 'excel', 'analytics', 'reference-data', 'users', 'settings']);
+    expect(worker).toEqual(['dashboard', 'scanner', 'products', 'catalog', 'sessions']);
+    expect(admin).toEqual(['dashboard', 'scanner', 'products', 'catalog', 'sessions', 'activity', 'excel', 'analytics', 'live', 'reference-data', 'users', 'settings']);
     expect(visibleNavItems(undefined).map((item) => item.id)).toEqual(worker);
   });
 
@@ -74,7 +75,7 @@ describe('which screens a Worker sees', () => {
     expect(screen.queryByRole('heading', { name: 'Not allowed' })).toBeNull();
   });
 
-  it('shows an Admin all ten links and every admin-only screen', async () => {
+  it('shows an Admin all eleven links and every admin-only screen', async () => {
     stubApi(quiet, { role: 'ADMIN' });
     renderApp('/excel');
     expect(await screen.findByRole('heading', { name: title('excel'), level: 1 }, { timeout: 8000 })).toBeTruthy();

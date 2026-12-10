@@ -178,3 +178,21 @@ Any logged-in user. `limit` 1..200 (default 50), else 400. Answer: `{ items: Act
 `userId` in the query is ignored). `ActivityDto` is the sanitized activity row of `activity:new`: **no** `ip`, `deviceId`, `authSessionId`, `meta`.
 Executable spec: `apps/server/test/roles.test.ts` (permission matrix, Worker abilities, `audit/mine`, role changes, last admin) and `apps/web/test/roles-routes.test.tsx`.
 
+## Live count-day dashboard (admin only)
+
+Page `/live` ("ספירה חיה" / "Live count", nav entry after Analytics) and `GET /api/analytics/live?sessionId=` (default: the ACTIVE session; none active = `session: null` and zero KPIs; a session in the trash or an unknown id = 404). A Worker gets 403 from the API and the "admins only" page in the browser. Code: `apps/server/src/modules/analytics/live.ts`, `packages/shared/src/live.ts`, `apps/web/src/features/live/`.
+
+Everything is an aggregate over the audit events of that one session, counted over ONE row per (userId, operationId, action) like the rest of analytics. Only the counting actions matter: scans = `BARCODE_SCAN`, units = `QTY_*`.
+
+| Number | Definition |
+|---|---|
+| lines | `count(DISTINCT productId)` over the worker's scans and quantity operations (KPI: over everybody, so a product two people counted is one line) |
+| units | `unitsAdded - unitsRemoved` of the `QTY_*` events (net) |
+| scans | `BARCODE_SCAN` operations |
+| active / idle | active = last scan at most 5 minutes ago; idle otherwise (also when the worker never scanned). The browser re-evaluates it every 5 s with the same rule (`liveWorkerStatus`) |
+| scans per hour, last 30 min | scans in the last 30 minutes x 2 |
+| scans per hour, session | scans / hours from the worker's first scan until now (until the last scan once idle), span at least 10 minutes. Not the "average over active clock hours" of the other analytics screens: that one hides pace on a short or interrupted shift |
+| chart | scans per 10-minute bucket, the last 12 buckets (2 h). Buckets are cut in UTC (`CAST(unixepoch / 600 AS INTEGER)`, the cast matters: a bound parameter makes SQLite divide as a float) and labelled `HH:MM` in the business timezone (Asia/Jerusalem) by the server |
+| last 3 products | the worker's three most recently scanned DISTINCT products |
+
+Live updates: the web page listens to the existing `activity:new` (events of the shown session, or any event while no session is active) and refetches, at most once per 3 s (leading + trailing); `session:status` and a socket reconnect also refetch, and a 30 s poll is the safety net. Executable spec: `apps/server/test/analytics-live.test.ts`, `apps/web/test/live-page.test.tsx`.

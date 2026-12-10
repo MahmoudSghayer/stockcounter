@@ -11,10 +11,12 @@ import { AppLayout } from './AppLayout';
 const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage'));
 const ScannerPage = lazy(() => import('../features/scanner/ScannerPage'));
 const ProductsPage = lazy(() => import('../features/products/ProductsPage'));
+const CatalogPage = lazy(() => import('../features/catalog/CatalogPage'));
 const SessionsPage = lazy(() => import('../features/sessions/SessionsPage'));
 const ActivityPage = lazy(() => import('../features/activity/ActivityPage'));
 const ExcelPage = lazy(() => import('../features/excel/ExcelPage'));
 const AnalyticsPage = lazy(() => import('../features/analytics/AnalyticsPage'));
+const LivePage = lazy(() => import('../features/live/LivePage'));
 const ReferenceDataPage = lazy(() => import('../features/reference-data/ReferenceDataPage'));
 const UsersPage = lazy(() => import('../features/users/UsersPage'));
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
@@ -48,12 +50,14 @@ export function AppRoutes() {
         <Route index element={<DashboardPage />} />
         <Route path="scanner/*" element={<ScannerPage />} />
         <Route path="products/*" element={<ProductsPage />} />
+        <Route path="catalog/*" element={<CatalogPage />} />
         <Route path="sessions/*" element={<SessionsPage />} />
         {/* Admin-only screens (the server enforces the same: 403). Workers get the friendly "admins only" page. */}
         <Route element={<RequireAdmin />}>
           <Route path="activity/*" element={<ActivityPage />} />
           <Route path="excel/*" element={<ExcelPage />} />
           <Route path="analytics/*" element={<AnalyticsPage />} />
+          <Route path="live/*" element={<LivePage />} />
           <Route path="reference-data/*" element={<ReferenceDataPage />} />
           <Route path="users/*" element={<UsersPage />} />
           <Route path="settings/*" element={<SettingsPage />} />

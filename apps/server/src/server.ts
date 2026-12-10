@@ -4,12 +4,12 @@ import https from 'node:https';
 import { createApp } from './app.js';
 import { startCertHelper } from './certs/helper-server.js';
 import { checkCertificate, startCertificateWatcher } from './certs/follow-ip.js';
-import { listLanIPv4 } from './certs/lan.js';
 import { loadConfig, loadDotEnv } from './config/env.js';
 import type { AppContext } from './context.js';
 import { createPrismaClient } from './db/client.js';
 import { ensureDatabaseMigrated } from './db/migrate.js';
 import { listenOn, listenOnFirstFree } from './http/listen.js';
+import { NetworkNameService } from './network/name-service.js';
 import { createGracefulShutdown } from './http/shutdown.js';
 import { aiService } from './modules/ai/service.js';
 import { openReferenceDatabase } from './modules/reference/data-db.js';
@@ -33,7 +33,17 @@ async function main(): Promise<void> {
 
   const prisma = createPrismaClient(config.databaseUrl);
   const now = (): Date => new Date();
-  const realtime = createSocketRealtime({ config, prisma, now });
+  // The fixed phone name (extramarket.local): its settings are read first, so the certificate and the origin check know it.
+  let certWatcher: { stop: () => void; checkNow: () => unknown } | null = null;
+  const network = new NetworkNameService({
+    db: prisma,
+    httpsPort: config.httpsPort,
+    log: (message) => console.log(message),
+    // A new name must be in the certificate before a phone opens it: re-issue now, not at the next 5-minute check.
+    onNameChanged: () => certWatcher?.checkNow(),
+  });
+  await network.load();
+  const realtime = createSocketRealtime({ config, prisma, now, extraOrigins: () => network.origins() });
   // Barcode reference data (session E): the real lookup (local tables + live sources), the sync manager and the scheduled job.
   // Its rows live in a database file of their own. The WizStore key comes from the Settings page's secret storage
   // (session D) first, else WIZSTORE_API_KEY; it is read on every call and never stored by the reference module.
@@ -46,22 +56,22 @@ async function main(): Promise<void> {
     getWizstoreKey: () => getWizstoreApiKey(prisma, config),
     log: (message) => console.log(`[reference] ${message}`),
   });
-  const ctx: AppContext = { config, prisma, realtime, reference, now, state: { maintenance: false } };
+  const ctx: AppContext = { config, prisma, realtime, reference, now, state: { maintenance: false }, network };
   const app = createApp(ctx);
 
   const servers: Array<http.Server | https.Server> = [];
   const data = `data: ${config.dataDir}`;
 
-  let certWatcher: { stop: () => void } | null = null;
   if (config.tls) {
     // The certificate follows the IP: before the first connection (a new Wi-Fi, a hotspot) and every 5 minutes after it.
     const log = (message: string): void => console.log(message);
-    checkCertificate({ config, log, reload: () => undefined });
+    const dnsNames = (): string[] => [network.hostname()];
+    checkCertificate({ config, log, dnsNames, reload: () => undefined });
     const secure = https.createServer({ cert: readFileSync(config.tls.certFile), key: readFileSync(config.tls.keyFile) }, app);
     realtime.attach(secure);
     await listenOn(secure, config.host, config.httpsPort);
     servers.push(secure);
-    certWatcher = startCertificateWatcher({ config, log, reload: (cert, key) => secure.setSecureContext({ cert, key }) });
+    certWatcher = startCertificateWatcher({ config, log, dnsNames, reload: (cert, key) => secure.setSecureContext({ cert, key }) });
     console.log(`[server] https://${config.host}:${config.httpsPort} (live camera scanning; phones are sent here from the HTTP address) (${config.nodeEnv}); ${data}`);
   }
 
@@ -89,10 +99,17 @@ async function main(): Promise<void> {
       }
     }
   }
+  network.setPhonePort(phonePort);
+  // Start answering `<name>.local` now that the ports are listening (the first answer can bring a phone straight in).
+  await network.start();
   if (phonePort !== null) {
-    const lan = listLanIPv4().map((a) => a.address);
-    const suffix = phonePort === 80 ? '' : `:${phonePort}`;
-    console.log(`[server] PHONES open: ${(lan.length > 0 ? lan : ['localhost']).map((ip) => `http://${ip}${suffix}`).join('  or  ')}`);
+    const urls = network.phoneUrls();
+    const ips = urls.ips.length > 0 ? urls.ips : [`http://localhost${phonePort === 80 ? '' : `:${phonePort}`}`];
+    console.log(
+      urls.name
+        ? `[server] PHONES open: ${urls.name}  (if the name does not open on a phone, use ${ips.join('  or  ')})`
+        : `[server] PHONES open: ${ips.join('  or  ')}`,
+    );
   }
 
   // OPT-IN helper (HTTP_HELPER_PORT, off by default): the CA install page for phones that want no certificate warning.
@@ -124,7 +141,7 @@ async function main(): Promise<void> {
     servers: () => (certHelper ? [...servers, certHelper] : servers),
     stopReference: () => {
       certWatcher?.stop();
-      return reference.stop();
+      return Promise.all([network.stop(), reference.stop()]).then(() => undefined);
     },
     closeRealtime: () => realtime.close(),
     disconnectDb: () => Promise.all([referenceData.$disconnect(), prisma.$disconnect()]),

@@ -2,6 +2,7 @@ import { X509Certificate } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
+import { defaultSettings, mdnsHostname } from '@stockcounter/shared';
 import { createRootCa, fingerprintSha256, issueServerCertificate, pemToDer } from './pki.js';
 
 /** Files `npm run certs` keeps in `<DATA_DIR>/certs`. Only the two `server*` files and `rootCA.pem/.crt` are ever served or used. */
@@ -59,7 +60,8 @@ export interface EnsureCertificatesResult {
 
 export function defaultDnsNames(): string[] {
   const host = hostname().toLowerCase();
-  return [host, `${host}.local`, 'localhost'];
+  // `extramarket.local`: the fixed phone name (the server adds the configured one when the owner picks another).
+  return [host, `${host}.local`, mdnsHostname(defaultSettings()['network.name']), 'localhost'];
 }
 
 /** Write through a temp file + rename, so a server restarting at the same moment never reads half a PEM. */

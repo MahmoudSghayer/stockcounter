@@ -11,6 +11,8 @@
  *  - everything is lower case with single spaces.
  */
 
+import { phoneticQueryKeys, phoneticTokens, PHONETIC_PREFIX } from '@stockcounter/shared';
+
 const FINAL_LETTERS: Record<string, string> = { ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ' };
 
 /** Multi-letter unit words, already folded (final letters) and lower case. */
@@ -132,6 +134,22 @@ export function buildSearchText(parts: {
 }
 
 /**
+ * What goes into the search index: the normalized text of `buildSearchText` plus the cross-script "sounds like" tokens
+ * (`zq<key>`, see `phoneticTokens`) of the names and the brand, so "rambo", "ראמבו" and "رامبو" find the same row.
+ */
+export function buildIndexedText(parts: {
+  nameHe?: string | null;
+  nameEn?: string | null;
+  brand?: string | null;
+  manufacturer?: string | null;
+  sizeText?: string | null;
+}): string {
+  const base = buildSearchText(parts);
+  const tokens = phoneticTokens([parts.nameHe, parts.nameEn, parts.brand, parts.manufacturer].filter(Boolean).join(' '));
+  return tokens.length === 0 ? base : `${base} ${tokens.join(' ')}`.trim();
+}
+
+/**
  * FTS5 MATCH expression for a user query: every token must match, the last one as a prefix
  * (search-as-you-type). `mode: 'any'` loosens it to "any token" for a second, fuzzier pass.
  * Returns null when the text has no usable token.
@@ -148,4 +166,14 @@ export function buildFtsQuery(text: string, mode: 'all' | 'any' = 'all'): string
     return `"${token}"${prefix ? '*' : ''}`;
   });
   return parts.join(mode === 'all' ? ' AND ' : ' OR ');
+}
+
+/**
+ * FTS5 MATCH expression for the "sounds like" search: every typed word's key must start some word's key of the row.
+ * Null when the text has no key of two letters or more (a very short text would match half the table).
+ */
+export function buildPhoneticQuery(text: string): string | null {
+  const keys = phoneticQueryKeys(text);
+  if (keys.length === 0) return null;
+  return keys.map((key) => `"${PHONETIC_PREFIX}${key}"*`).join(' AND ');
 }

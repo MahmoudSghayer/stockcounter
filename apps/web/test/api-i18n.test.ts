@@ -110,11 +110,13 @@ describe('i18n (Hebrew default, RTL, per-feature namespaces)', () => {
         'activity',
         'analytics',
         'auth',
+        'catalog',
         'common',
         'components',
         'dashboard',
         'excel',
         'help',
+        'live',
         'products',
         'reference-data',
         'scanner',
@@ -132,8 +134,8 @@ describe('i18n (Hebrew default, RTL, per-feature namespaces)', () => {
     }
   });
 
-  it('has a title for each of the 10 nav items in both languages', () => {
-    expect(NAV_ITEMS.map((i) => i.id)).toHaveLength(10);
+  it('has a title for each of the 12 nav items in both languages', () => {
+    expect(NAV_ITEMS.map((i) => i.id)).toHaveLength(12);
     for (const lng of ['he', 'en'] as const) {
       for (const item of NAV_ITEMS) {
         const title = i18n.t('title', { ns: item.id, lng });
@@ -148,9 +150,16 @@ describe('navigation', () => {
   it('hides admin-only items from non-admins', () => {
     const adminIds = visibleNavItems('ADMIN').map((i) => i.id);
     const counterIds = visibleNavItems('COUNTER').map((i) => i.id);
-    expect(adminIds).toHaveLength(10);
+    expect(adminIds).toHaveLength(12);
     // A Worker counts and scans: the full activity log and Excel import/export are admin-only (docs/HANDOFF-C.md, section 8).
-    expect(counterIds).toEqual(['dashboard', 'scanner', 'products', 'sessions']);
+    expect(counterIds).toEqual(['dashboard', 'scanner', 'products', 'catalog', 'sessions']);
+  });
+
+  it('lists Live count for admins only, at /live, outside the mobile tab bar', () => {
+    const item = NAV_ITEMS.find((i) => i.id === 'live');
+    expect(item).toEqual({ id: 'live', path: '/live', adminOnly: true, tab: false });
+    expect(visibleNavItems('ADMIN').map((i) => i.id)).toContain('live');
+    expect(visibleNavItems('COUNTER').map((i) => i.id)).not.toContain('live');
   });
 
   it('lists Reference data for admins only, at /reference-data, outside the mobile tab bar', () => {

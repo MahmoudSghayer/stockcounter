@@ -36,7 +36,8 @@
     "QUANTITY": "כמויות",
     "AI": "זיהוי בעזרת AI",
     "EXCEL": "Excel ודוחות",
-    "ADMIN": "ניהול מערכת"
+    "ADMIN": "ניהול מערכת",
+    "CATALOG": "קטלוג"
   },
   "actions": {
     "LOGIN": "התחברות",
@@ -73,7 +74,12 @@
     "BACKUP_CREATE": "יצירת גיבוי",
     "BACKUP_RESTORE": "שחזור גיבוי",
     "SETTINGS_CHANGE": "שינוי הגדרות",
-    "SERVER_RESTART": "הפעלה מחדש של השרת"
+    "SERVER_RESTART": "הפעלה מחדש של השרת",
+    "DOUBLE_COUNT_REVIEWED": "בדיקת ספירה כפולה",
+    "CATALOG_ADD": "הוספה לקטלוג",
+    "CATALOG_EDIT": "עריכה בקטלוג",
+    "CATALOG_DELETE": "מחיקה מהקטלוג",
+    "CATALOG_IMPORT": "ייבוא רשימת ברקודים"
   },
   "methods": {
     "CAMERA": "מצלמה",

@@ -20,10 +20,12 @@ function useNavLabel(): (id: NavId) => string {
     'dashboard',
     'scanner',
     'products',
+    'catalog',
     'sessions',
     'activity',
     'excel',
     'analytics',
+    'live',
     'reference-data',
     'users',
     'settings',
@@ -36,6 +38,8 @@ function useNavLabel(): (id: NavId) => string {
         return t('scanner:title');
       case 'products':
         return t('products:title');
+      case 'catalog':
+        return t('catalog:title');
       case 'sessions':
         return t('sessions:title');
       case 'activity':
@@ -44,6 +48,8 @@ function useNavLabel(): (id: NavId) => string {
         return t('excel:title');
       case 'analytics':
         return t('analytics:title');
+      case 'live':
+        return t('live:title');
       case 'reference-data':
         return t('reference-data:title');
       case 'users':

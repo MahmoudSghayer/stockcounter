@@ -31,7 +31,8 @@ export interface SocketRealtime extends Realtime {
 /**
  * Handshake origin policy (blocks cross-site WebSocket hijacking): the request MUST carry an `Origin`
  * and it must be the page's own origin (same host as the request) or one of the configured dev
- * origins (`CORS_ORIGINS`, e.g. the Vite server, which proxies with a rewritten Host header).
+ * origins (`CORS_ORIGINS`, e.g. the Vite server, which proxies with a rewritten Host header), or one of the origins of the
+ * fixed phone name (`https://extramarket.local:8443`, `http://extramarket.local`: `ctx.network.origins()`).
  * A request without an Origin is refused: every browser sends one on a WebSocket handshake.
  */
 export function isAllowedSocketOrigin(
@@ -76,7 +77,7 @@ export function isSameOriginPolling(req: Pick<IncomingMessage, 'url' | 'headers'
  * expired, idled out or whose user was deactivated gets its sockets disconnected, without waiting
  * for the client to make an HTTP call. Re-validation never slides the idle window.
  */
-export function createSocketRealtime(ctx: Pick<AppContext, 'config' | 'prisma' | 'now'>): SocketRealtime {
+export function createSocketRealtime(ctx: Pick<AppContext, 'config' | 'prisma' | 'now'> & { extraOrigins?: () => readonly string[] }): SocketRealtime {
   let io: CountSocketServer | null = null;
   let timer: NodeJS.Timeout | null = null;
 
@@ -124,7 +125,8 @@ export function createSocketRealtime(ctx: Pick<AppContext, 'config' | 'prisma' |
         serveClient: false,
         allowRequest: (req: IncomingMessage, callback) => {
           const ok =
-            isAllowedSocketOrigin(req.headers.origin, req.headers.host, ctx.config.corsOrigins) || isSameOriginPolling(req);
+            isAllowedSocketOrigin(req.headers.origin, req.headers.host, [...ctx.config.corsOrigins, ...(ctx.extraOrigins?.() ?? [])]) ||
+            isSameOriginPolling(req);
           callback(ok ? null : 'Origin not allowed', ok);
         },
       });

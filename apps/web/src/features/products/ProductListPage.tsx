@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useActiveSession } from '../../api/sessions';
+import type { ProductDto } from '@stockcounter/shared';
+import { QuantityActionSheet } from '../../components/QuantityActionSheet';
 import { Icon } from '../../components/ui/Icon';
+import { ManualAddSheet } from '../catalog/ManualAddSheet';
 import { useFormatters } from './kit/format';
 import { EmptyBlock, ErrorBlock, LoadingBlock } from './kit/states';
 import { useIsAdmin } from './kit/useIsAdmin';
@@ -18,6 +22,9 @@ export default function ProductListPage() {
   const isAdmin = useIsAdmin();
   const { data: session, isPending, isError, error, refetch } = useActiveSession();
   const [state, change] = useUrlListState();
+  // The "+" button: a product by hand (barcode optional) into this count AND the shop's catalog, then its quantity panel.
+  const [adding, setAdding] = useState(false);
+  const [counting, setCounting] = useState<ProductDto | null>(null);
 
   return (
     <section className="mx-auto max-w-5xl space-y-5 px-4 py-6">
@@ -39,10 +46,10 @@ export default function ProductListPage() {
           )}
         </div>
         {session ? (
-          <Link to="/products/new" className={primaryLink}>
+          <button type="button" onClick={() => setAdding(true)} className={primaryLink} data-testid="products-add-button">
             <Icon name="plus" className="size-5" />
             {t('list.newProduct')}
-          </Link>
+          </button>
         ) : null}
       </header>
 
@@ -71,12 +78,27 @@ export default function ProductListPage() {
           state={state}
           onChange={change}
           emptyAction={
-            <Link to="/products/new" className={primaryLink}>
+            <button type="button" onClick={() => setAdding(true)} className={primaryLink}>
               {t('list.newProduct')}
-            </Link>
+            </button>
           }
         />
       )}
+      {session ? (
+        <>
+          <ManualAddSheet
+            open={adding}
+            onClose={() => setAdding(false)}
+            context="count"
+            onSaved={({ product }) => {
+              setAdding(false);
+              if (product) setCounting(product);
+            }}
+            onOpenProduct={setCounting}
+          />
+          <QuantityActionSheet quick open={counting !== null} product={counting} scannedBarcode={counting?.primaryBarcode} method="MANUAL" onClose={() => setCounting(null)} />
+        </>
+      ) : null}
     </section>
   );
 }

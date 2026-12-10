@@ -26,7 +26,17 @@ function isIPv4(info: NetworkInterfaceInfo): boolean {
  * Pass an interface map in tests; the default reads the real adapters.
  */
 export function listLanIPv4(interfaces: InterfaceMap = networkInterfaces()): LanAddress[] {
-  const out: LanAddress[] = [];
+  return listLanInterfaces(interfaces).map(({ name, address }) => ({ name, address }));
+}
+
+/** A LAN address with its subnet mask (the mDNS responder answers on the interface a question came in on). */
+export interface LanInterface extends LanAddress {
+  netmask: string;
+}
+
+/** Same filter as `listLanIPv4`, with the netmask. */
+export function listLanInterfaces(interfaces: InterfaceMap = networkInterfaces()): LanInterface[] {
+  const out: LanInterface[] = [];
   for (const [name, infos] of Object.entries(interfaces)) {
     if (!infos || VIRTUAL_NAME.test(name)) continue;
     for (const info of infos) {
@@ -34,8 +44,23 @@ export function listLanIPv4(interfaces: InterfaceMap = networkInterfaces()): Lan
       if (info.address === '0.0.0.0' || info.address.startsWith('169.254.')) continue;
       const mac = info.mac.toLowerCase();
       if (VIRTUAL_MAC_PREFIXES.some((prefix) => mac.startsWith(prefix))) continue;
-      out.push({ name, address: info.address });
+      out.push({ name, address: info.address, netmask: info.netmask });
     }
   }
   return out;
+}
+
+function ipv4ToInt(ip: string): number | null {
+  const parts = ip.split('.').map(Number);
+  if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return null;
+  return (((parts[0]! << 24) | (parts[1]! << 16) | (parts[2]! << 8) | parts[3]!) >>> 0);
+}
+
+/** Is `ip` inside the subnet of `address`/`netmask`? */
+export function sameSubnet(ip: string, address: string, netmask: string): boolean {
+  const a = ipv4ToInt(ip);
+  const b = ipv4ToInt(address);
+  const m = ipv4ToInt(netmask);
+  if (a === null || b === null || m === null) return false;
+  return ((a & m) >>> 0) === ((b & m) >>> 0);
 }

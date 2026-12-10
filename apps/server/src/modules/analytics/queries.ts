@@ -41,7 +41,7 @@ function withGroups(filter: ResolvedFilter): Prisma.Sql {
     )`;
 }
 
-type Count = bigint | number | null;
+export type Count = bigint | number | null;
 
 /** BigInt / number / null → number. */
 export function num(value: Count | undefined): number {

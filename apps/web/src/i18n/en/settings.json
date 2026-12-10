@@ -167,5 +167,35 @@
   },
   "errors": {
     "load": "Could not load the settings."
+  },
+  "network": {
+    "heading": "Fixed name for the phones",
+    "intro": "Instead of a numeric address that changes on every network, phones open a fixed name. This PC answers that name on the local network; the phone and the PC must be on the same Wi-Fi.",
+    "enabled": {
+      "label": "Answer the name on the network",
+      "hint": "On by default. Off: phones use the numeric address only."
+    },
+    "name": {
+      "label": "Network name",
+      "hint": "Lower-case English letters, digits and hyphens only. The address becomes <name>.local. Changing it issues a new certificate at once; phones show the security warning one more time."
+    },
+    "status": {
+      "label": "Status",
+      "off": "Off",
+      "starting": "Checking that the name is free…",
+      "running": "Running: phones can open the name",
+      "conflict": "Conflict: another device on the network already answers this name ({{other}}). Pick another name or switch the other device off.",
+      "error": "Not working: {{detail}}",
+      "noNetwork": "This PC has no Wi-Fi or Ethernet address at the moment"
+    },
+    "open": "Phones open",
+    "fallback": "If the name does not open on a phone (some Android phones cannot open .local names), use the numeric address:",
+    "ips": "This PC's addresses now",
+    "noIps": "No network address",
+    "certificate": {
+      "ok": "The certificate names this host.",
+      "missing": "The certificate does not name this host yet: it updates by itself within a few minutes."
+    },
+    "load": "Could not load the name status"
   }
 }

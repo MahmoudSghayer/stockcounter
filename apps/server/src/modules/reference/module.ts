@@ -12,7 +12,7 @@ import type { ReferenceLookup } from './lookup.js';
 import { defaultFetch } from './net/http.js';
 import type { FetchLike } from './net/http.js';
 import type { Clock } from './net/limits.js';
-import { rebuildSearchIndex, searchIndexInSync } from './store.js';
+import { backfillPhonetic, rebuildSearchIndex, searchIndexInSync } from './store.js';
 import { SyncManager } from './sync/manager.js';
 import { createNightlyScheduler } from './sync/scheduler.js';
 import type { NightlyScheduler } from './sync/scheduler.js';
@@ -31,6 +31,11 @@ export interface ReferenceModule extends ReferenceLookupService {
   learn(barcodes: readonly string[]): void;
   /** Resolves when everything passed to `learn` has been written. */
   learningIdle(): Promise<void>;
+  /**
+   * Give the rows written before the name-suggestion migration their cross-script "sounds like" tokens. `start()` runs it in the
+   * background; this runs it now and resolves when the backlog is empty (tests, a manual catch-up). Safe to call twice.
+   */
+  indexPhonetics(options?: { batch?: number; pauseMs?: number }): Promise<number>;
   /** Server start: recover interrupted syncs, check the search index, start the scheduled job. */
   start(): Promise<void>;
   /** Server stop: cancel a running sync, stop the timer, flush the live sources' usage counters. */
@@ -76,6 +81,13 @@ export function createReferenceModule(deps: ReferenceModuleDeps): ReferenceModul
   const lookup = createReferenceLookup({ ...deps, fetchImpl, clock });
   const data = deps.data ?? deps.prisma;
   let learning: Promise<void> = Promise.resolve();
+  let stopping = false;
+  let phonetics: Promise<number> = Promise.resolve(0);
+  // one job at a time: a second call waits for the running one, then finds nothing left to do
+  const indexPhonetics = (options: { batch?: number; pauseMs?: number } = {}): Promise<number> => {
+    phonetics = phonetics.catch(() => 0).then(() => backfillPhonetic(data, { ...options, shouldStop: () => stopping }));
+    return phonetics;
+  };
   const sync = new SyncManager({
     prisma: deps.prisma,
     data,
@@ -111,6 +123,8 @@ export function createReferenceModule(deps: ReferenceModuleDeps): ReferenceModul
 
     learningIdle: () => learning,
 
+    indexPhonetics,
+
     async start() {
       await sync.recoverInterrupted();
       if (!(await searchIndexInSync(data))) {
@@ -118,6 +132,11 @@ export function createReferenceModule(deps: ReferenceModuleDeps): ReferenceModul
         await rebuildSearchIndex(data);
       }
       if (deps.nightly !== false) {
+        // Name suggestions across scripts: index the older rows in the background. Never blocks the start.
+        void indexPhonetics().then(
+          (done) => (done > 0 ? deps.log?.(`reference search: ${done} names indexed for "sounds like" search`) : undefined),
+          (error: unknown) => deps.log?.(`reference phonetic indexing failed: ${error instanceof Error ? error.message : String(error)}`),
+        );
         scheduler.start();
         // The team's own products need no network and little time: bring them in now (switched off = skipped).
         await sync.request('LOCAL').catch(() => undefined);
@@ -125,9 +144,11 @@ export function createReferenceModule(deps: ReferenceModuleDeps): ReferenceModul
     },
 
     async stop() {
+      stopping = true;
       scheduler.stop();
       await sync.stop();
       await learning;
+      await phonetics.catch(() => 0);
       await lookup.wizstore.flush();
       await lookup.upcitemdb.flush();
     },

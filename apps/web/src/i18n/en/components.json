@@ -43,6 +43,11 @@
       "previewPack": "{{packs}} packs = {{units}} units · total after adding: {{total}}",
       "more": "More options"
     },
+    "double": {
+      "one": "Already counted by {{name}}: {{count}}",
+      "many": "Already counted by: {{list}}",
+      "mine": "Yours so far: {{count}}"
+    },
     "conflict": {
       "title": "The quantity changed in the meantime",
       "message": "{{name}} changed the quantity to {{quantity}} (at {{time}}).",

@@ -4,10 +4,12 @@ export type IconName =
   | 'dashboard'
   | 'scanner'
   | 'products'
+  | 'catalog'
   | 'sessions'
   | 'activity'
   | 'excel'
   | 'analytics'
+  | 'live'
   | 'reference-data'
   | 'users'
   | 'settings'
@@ -52,6 +54,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M3 8v8l9 5 9-5V8M12 13v8" />
     </>
   ),
+  catalog: (
+    <>
+      <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3V3z" />
+      <path d="M5 18a3 3 0 0 1 3-3h11M10 7h5M10 10.5h5" />
+    </>
+  ),
   sessions: (
     <>
       <rect x="5" y="4" width="14" height="17" rx="2" />
@@ -66,6 +74,12 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   analytics: <path d="M4 20V11M10 20V4M16 20v-8M21 20H3" />,
+  live: (
+    <>
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" />
+    </>
+  ),
   'reference-data': (
     <>
       <ellipse cx="12" cy="5" rx="8" ry="3" />

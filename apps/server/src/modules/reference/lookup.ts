@@ -28,6 +28,12 @@ export interface ReferenceLookup {
   searchByName(text: string, limit: number): Promise<ReferenceHit[]>;
 
   /**
+   * Optional: "sounds like" name search across Latin, Hebrew and Arabic spellings (rambo = ראמבו = رامبو), over the LOCAL table
+   * only, best first, at most `limit` hits. Rows the background indexer has not reached yet are not found by sound.
+   */
+  searchByPhonetic?(text: string, limit: number): Promise<ReferenceHit[]>;
+
+  /**
    * Optional: the team gave, changed or removed the name behind these barcodes. Call it after the change is
    * committed; it works in the background and never throws.
    */

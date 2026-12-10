@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { patchSettingsSchema } from '@stockcounter/shared';
 import type { AppContext } from '../../context.js';
 import { route } from '../../http/route.js';
+import { getNetworkStatus } from './network.js';
 import { restartAvailability, restartHandler } from './restart.js';
 import { getSettingsResponse, patchSettings } from './service.js';
 
@@ -10,6 +11,7 @@ import { getSettingsResponse, patchSettings } from './service.js';
  *
  *   GET   /   every editable setting (effective value, default, whether it is stored) and whether the WizStore key is set
  *   PATCH /   { changes: { 'backup.intervalHours': 4, ... }, wizstoreApiKey?: string | null }
+ *   GET   /network   the fixed phone name (extramarket.local): its status, the PC's addresses, what phones open
  *   GET   /restart   whether "Restart server" is available (the server runs under its supervisor)
  *   POST  /restart   { confirm: true }: audit, answer 202, then shut down; the supervisor starts it again
  *
@@ -25,6 +27,7 @@ export function createSettingsRouter(ctx: AppContext): Router {
   });
   router.get('/', route({}, () => getSettingsResponse(ctx)));
   router.patch('/', route({ body: patchSettingsSchema }, ({ body, actor }) => patchSettings(ctx, actor, body)));
+  router.get('/network', route({}, () => getNetworkStatus(ctx)));
   router.get('/restart', route({}, () => restartAvailability(ctx)));
   router.post('/restart', restartHandler(ctx));
   return router;

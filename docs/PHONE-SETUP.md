@@ -6,9 +6,11 @@ The only price is ONE browser warning, once per phone.
 ## The 30-second version (camera scanner)
 
 1. Phone on the **same Wi-Fi** (or this PC's hotspot) as the PC. Not mobile data, not a guest network that isolates devices.
-2. Open **`http://<the PC's address>`** (the server prints it: `PHONES open: http://...`, for example `http://172.20.10.3`). The phone is sent on
-   by itself to the secure address `https://<same address>:8443`.
-3. The browser shows a **warning page**. This is expected: it only says the certificate was made by this PC and not by a public company.
+2. Open **`http://extramarket.local`** (a fixed name: it works on any Wi-Fi the PC joins, see [The fixed name](#the-fixed-name-extramarketlocal)).
+   If the name does not open on that phone, use **`http://<the PC's address>`** instead: the server prints both
+   (`PHONES open: http://extramarket.local  (if the name does not open on a phone, use http://172.20.10.3)`). The phone is sent on
+   by itself to the secure address `https://<same host>:8443` (the same name, or the same IP).
+3. The browser shows a **warning page**. (The name and each IP address are separate addresses for the browser: the warning appears **once for each one** a phone uses.) This is expected: it only says the certificate was made by this PC and not by a public company.
    Tap through it **once** (the app has a drawn guide for it: **`http://<address>/help/https`**, also linked from the login page and the scanner page):
    - **iPhone (Safari):** "This Connection Is Not Private" → **Show Details** → **visit this website** → **Visit Website** (confirm with the phone's code or Face ID if asked).
    - **Android (Chrome):** "Your connection is not private" → **Advanced** → **Proceed to ... (unsafe)**.
@@ -28,26 +30,65 @@ If the redirect ever causes trouble: **Settings → General → "Send phones to 
 - Login works the same on both addresses (the session cookie is `Secure` on https). Live updates use Socket.IO with long-polling when the phone refuses the secure
   websocket, so they keep working on an untrusted certificate.
 
+## The fixed name: `extramarket.local`
+
+The PC's IP address changes with every Wi-Fi (a router that hands out a new lease, an iPhone hotspot, the shop's network). So the PC also answers a
+**fixed name** on the local network, and phones open `http://extramarket.local` whatever the IP is today.
+
+- **How:** multicast DNS (mDNS, also called Bonjour). The phone asks the Wi-Fi "who is `extramarket.local`?"; the server answers with the PC's current
+  address on that network. No router setting, no account, nothing on the internet. The answer follows the PC: when the IP changes the server announces the new one
+  within seconds (every 10 s it looks at the adapters).
+- **Requirements:** the phone and the PC on the **same Wi-Fi** (or the PC's hotspot). A network that isolates devices ("client isolation", most guest Wi-Fi) blocks it,
+  and the IP address too.
+- **iPhone / iPad (and Macs):** `.local` names work natively. Nothing to set up.
+- **Android:** Chrome on **many recent Android phones** resolves `.local` names; **some phones and older Android versions do not**, and Firefox and some
+  vendor browsers may not either. There, type the **IP address** (`http://<the PC's address>`): it keeps working as before. The Settings page and the log show the current IP.
+- **The browser warning appears once more for the name**, because the certificate warning is remembered per address. Tap through it once, exactly as for the IP
+  (the help page `http://extramarket.local/help/https` shows how). The server certificate names `extramarket.local` next to the IP addresses.
+- **Windows PCs and Macs on the same Wi-Fi** also resolve it (Windows 10/11 and macOS do mDNS), so the owner can open `http://extramarket.local` on the PC too.
+
+**Settings → "Fixed name for the phones"** (admin):
+
+| Setting | Meaning |
+|---|---|
+| Answer the name on the network | On by default. Off = the server stops answering (it says goodbye to the phones' caches) and phones use the IP only. |
+| Network name | `extramarket` by default; the address is `<name>.local`. Letters, digits and hyphens only. Changing it issues a new certificate at once (no restart) and starts answering the new name. |
+| Status | *Running*, *Checking that the name is free*, *Conflict*, *Not working: reason*, or *No Wi-Fi/Ethernet address*. It also lists the PC's current addresses and what phones open. |
+
+**A name conflict:** before it answers, the server asks the network whether another device already uses the name. If one does (another computer or a router
+announcing `extramarket.local`), the server logs `[mdns] NAME CONFLICT: <ip> also answers extramarket.local`, shows *Conflict* in Settings and **does not answer** until the other
+device is gone (it looks again every minute). Pick another name in Settings, or switch the other device off.
+
+**Windows details:** the server shares UDP port 5353 with Windows' own mDNS service (it only answers its own name and never touches the others). Windows Firewall must
+let multicast DNS in for Node.js on **Private** networks: on this PC the "Node.js JavaScript Runtime" rules already allow UDP for `node.exe`, so nothing more is
+needed. `scripts\setup-firewall.ps1` also creates an explicit rule **"StockCounter mDNS"** (inbound UDP 5353, Private profile, local subnet) for a PC where those Node.js rules do not exist
+(run it once as Administrator, see [Windows firewall](#windows-firewall-only-if-the-phone-cannot-connect)). Check from the PC itself while the server runs:
+
+```powershell
+Resolve-DnsName extramarket.local          # Name, Type A, the PC's LAN address
+ping -4 extramarket.local
+```
+
 ## Which address
 
 
-When the server starts it prints the line to use:
+When the server starts it prints the line to use (the name first, the IP as the fallback):
 
 ```
-[server] PHONES open: http://192.168.1.210
+[server] PHONES open: http://extramarket.local  (if the name does not open on a phone, use http://192.168.1.210)
 ```
 
 | What | Address |
 |---|---|
-| **The app for phones** (plain HTTP) | `http://192.168.1.210` when port 80 is free, otherwise `http://192.168.1.210:8000` |
+| **The app for phones** (plain HTTP) | `http://extramarket.local`, or `http://192.168.1.210` when port 80 is free (otherwise `http://extramarket.local:8000` / `http://192.168.1.210:8000`) |
 | The same app, other ports | `http://192.168.1.210:3030` (always on), `https://192.168.1.210:8443` (only when you made a certificate, see the end) |
 | Dev server with hot reload | `http://192.168.1.210:5173` (developers only) |
 
 - The phone port is the first free of `HTTP_PORT` (default: try `80`, then `8000`). Set `HTTP_PORT=8123` in `.env` to force one
   port, or `HTTP_PORT=0` to switch the phone port off. Port 80 needs no administrator rights on Windows unless
   something else already uses it.
-- The PC's Wi-Fi address can change. Give the PC a fixed address in the router (a "DHCP reservation") so the bookmark on
-  the phones keeps working; `ipconfig` shows the current one.
+- The PC's Wi-Fi address can change; that is what the fixed name is for. (A "DHCP reservation" in the router for the PC is still a good idea
+  for the IP fallback; `ipconfig` shows the current address.)
 - Everything (web page, API and live updates) uses that one address. No second port is needed.
 
 ## Bluetooth scanner (works on any phone, over plain http)
@@ -106,6 +147,9 @@ nothing forces a browser to HTTPS for this address; HTTPS stays available for an
 
 | What you see | What to do |
 |---|---|
+| `extramarket.local` does not open on a phone, the IP does | That phone cannot resolve `.local` names (some Android phones and browsers). Use `http://<the PC's address>` there. Check Settings → Fixed name: status *Running*? |
+| `extramarket.local` opens on nobody | Settings → Fixed name: *Conflict* (another device answers the name: pick another name), *Not working* (port 5353, see the reason), or the switch is off. Same Wi-Fi, no client isolation? Windows firewall (below). |
+| The warning page appears again after the name was introduced | Expected once: the phone remembers the warning per address, and `extramarket.local` is a new address for it. Tap through it as before. |
 | The page never loads on the phone | Same Wi-Fi? Is the PC's address still `192.168.1.210` (`ipconfig`)? Windows firewall: see below. |
 | "This site can't be reached" only on a new address | The PC got a new address from the router; use the new one (and reserve it). |
 | The browser says "Not secure" in the address bar | Expected on `http://` (see the security note). Nothing to fix. |
@@ -128,6 +172,14 @@ New-NetFirewallRule -DisplayName "StockCounter" -Direction Inbound -Protocol TCP
 ```
 
 (`Get-NetConnectionProfile` shows the current category.)
+
+For the fixed name (multicast DNS) the PC must also accept **inbound UDP 5353** on Private networks. The Node.js rules above already include UDP for `node.exe`; the
+one-time Administrator script creates an explicit rule too and is safe to repeat:
+
+```powershell
+# Administrator PowerShell, in the StockCounter folder
+.\scripts\setup-firewall.ps1        # TCP 80 / 8443 and UDP 5353 ("StockCounter mDNS"), Private profile, local subnet only
+```
 
 ## Optional: HTTPS with our own certificate (live scanning on every phone)
 

@@ -100,6 +100,13 @@ export async function getSettingsResponse(ctx: AppContext): Promise<SettingsResp
  * current effective value are not written and not audited. Secrets are masked in the event.
  */
 export async function patchSettings(ctx: AppContext, actor: Actor, input: PatchSettingsInput): Promise<PatchSettingsResponse> {
+  const result = await patchSettingsInTransaction(ctx, actor, input);
+  // The fixed phone name: a new name or the on/off switch takes effect now (certificate re-issue, answering the name), not at the next tick.
+  if (ctx.network && result.changed.some((key) => key.startsWith('network.'))) await ctx.network.refresh();
+  return result;
+}
+
+async function patchSettingsInTransaction(ctx: AppContext, actor: Actor, input: PatchSettingsInput): Promise<PatchSettingsResponse> {
   return withTransaction(ctx.prisma, async (tx) => {
     const now = ctx.now();
     // The first statement is a write, so the transaction owns the write lock before it reads the current values.

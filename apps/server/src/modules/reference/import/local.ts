@@ -10,6 +10,10 @@ import type { ImportContext, ImportResult, SourceImporter } from '../sync/types.
  * when no outside catalogue knows it. Learned right after a product is created or renamed, and rebuilt from the
  * products by a daily "sync" (Excel imports and copied sessions, and anything learning missed).
  * The newest product behind a barcode wins.
+ *
+ * The shop's CATALOG (the `CatalogItem` table of the app database) is mirrored here too: a catalog item with a GTIN becomes
+ * the LOCAL row of that GTIN, WITH its unit of measure and consumer price, and it wins over what a product taught. The
+ * catalog is the source of truth (and part of the backups); this table is only the copy lookups and name search read.
  */
 
 const HEBREW_LETTER = /[א-ת]/u;
@@ -30,6 +34,30 @@ const TEAM_SELECT = {
 
 /** A session in the trash teaches nothing: its names are hidden everywhere else too. */
 const NOT_TRASHED = { countSession: { deletedAt: null } } as const;
+
+interface CatalogRow {
+  barcode: string;
+  name: string;
+  unitLabel: string | null;
+  priceAgorot: number | null;
+  updatedAt: Date;
+}
+
+const CATALOG_SELECT = { barcode: true, name: true, unitLabel: true, priceAgorot: true, updatedAt: true } as const;
+
+/** The LOCAL row a catalog item becomes, or null (an internal `SC-` code or another non-GTIN code: nothing outside could ever ask for it). */
+export function catalogRecord(row: CatalogRow): ReferenceRecord | null {
+  const gtin = normalizeGtin(row.barcode);
+  const name = row.name.replace(/\s+/g, ' ').trim();
+  if (gtin === null || name === '') return null;
+  return {
+    gtin,
+    ...(HEBREW_LETTER.test(name) ? { nameHe: name } : { nameEn: name }),
+    ...(row.priceAgorot !== null ? { retailPriceAgorot: row.priceAgorot } : {}),
+    ...(row.unitLabel !== null ? { unitLabel: row.unitLabel } : {}),
+    sourceUpdatedAt: row.updatedAt,
+  };
+}
 
 /** The suggestion one product barcode teaches, or null (not a GTIN, or no real name). */
 export function teamRecord(row: TeamBarcode): ReferenceRecord | null {
@@ -67,8 +95,24 @@ async function allTeamRecords(app: Db): Promise<Map<string, ReferenceRecord>> {
       const record = teamRecord(row);
       if (record !== null) keepNewest(out, record);
     }
-    if (rows.length < PAGE) return out;
+    if (rows.length < PAGE) break;
     cursor = rows[rows.length - 1]!.id;
+  }
+  // The catalog wins over what products taught.
+  let catalogCursor: string | undefined;
+  for (;;) {
+    const rows = await app.catalogItem.findMany({
+      select: { id: true, ...CATALOG_SELECT },
+      orderBy: { id: 'asc' },
+      take: PAGE,
+      ...(catalogCursor === undefined ? {} : { cursor: { id: catalogCursor }, skip: 1 }),
+    });
+    for (const row of rows) {
+      const record = catalogRecord(row);
+      if (record !== null) out.set(record.gtin, record);
+    }
+    if (rows.length < PAGE) return out;
+    catalogCursor = rows[rows.length - 1]!.id;
   }
 }
 
@@ -88,6 +132,11 @@ export async function learnBarcodes(app: Db, data: PrismaClient, barcodes: reado
   for (const row of await app.productBarcode.findMany({ select: TEAM_SELECT, where: { ...NOT_TRASHED, barcode: { in: forms } } })) {
     const record = teamRecord(row);
     if (record !== null && gtins.has(record.gtin)) keepNewest(found, record);
+  }
+  // The catalog's entry for a barcode wins over what the products taught, and it stays when the last product with it is gone.
+  for (const row of await app.catalogItem.findMany({ select: CATALOG_SELECT, where: { barcode: { in: forms } } })) {
+    const record = catalogRecord(row);
+    if (record !== null && gtins.has(record.gtin)) found.set(record.gtin, record);
   }
   await upsertRecords(data, 'LOCAL', [...found.values()], stamp);
   await deleteRecords(data, 'LOCAL', [...gtins].filter((gtin) => !found.has(gtin)));
