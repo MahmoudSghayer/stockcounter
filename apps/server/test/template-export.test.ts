@@ -8,6 +8,7 @@ import {
   ROWS_PER_PAGE,
   TEMPLATE_PATH,
   buildNotebookWorkbook,
+  layoutNotebook,
   planNotebookRows,
   safeFileNamePart,
 } from '../src/modules/excel/template-export.js';
@@ -23,14 +24,16 @@ const PAGE_PREFIX = " אקסטרא מארקט מג'ד אלכרום     מס' ד�
 
 const template = readFileSync(TEMPLATE_PATH);
 
-function makeRows(count: number): NotebookRow[] {
+/** `count` lines of ONE worker (so they fill sheets of 35); `worker` picks who, `from` the first product number. */
+function makeRows(count: number, worker: { id: string; name: string } = { id: 'w1', name: 'סופר 1' }, from = 1): NotebookRow[] {
   return Array.from({ length: count }, (_unused, i) => ({
-    name: `מוצר ${i + 1}`,
+    name: `מוצר ${from + i}`,
     unit: i % 2 === 0 ? '1/1' : '1/6',
-    quantity: i + 1,
-    unitPriceAgorot: 100 * (i + 1) + 5,
-    scanner: i % 3 === 0 ? 'סופר 1' : 'סופר 2',
-    firstCountedAt: new Date(Date.UTC(2026, 11, 1, 8, 0, i)),
+    quantity: from + i,
+    unitPriceAgorot: 100 * (from + i) + 5,
+    scanner: worker.name,
+    workerId: worker.id,
+    firstCountedAt: new Date(Date.UTC(2026, 11, 1, 8, 0, from + i)),
   }));
 }
 
@@ -58,7 +61,7 @@ describe('notebook workbook: pages', () => {
     [35, 1],
     [36, 2],
     [71, 3],
-  ])('%i rows -> %i sheet(s), continuous numbering, "N מתוך T", row formulas and G39', async (count, pages) => {
+  ])('%i lines of one worker -> %i sheet(s), numbered 1..N, empty rows unnumbered, "N מתוך T", row formulas and G39', async (count, pages) => {
     const { built, workbook } = await load(makeRows(count));
     expect(built.pages).toBe(pages);
     expect(workbook.worksheets.map((s) => s.name)).toEqual(Array.from({ length: pages }, (_u, i) => `גיליון${i + 1}`));
@@ -69,16 +72,16 @@ describe('notebook workbook: pages', () => {
       for (let k = 0; k < ROWS_PER_PAGE; k += 1) {
         const r = 4 + k;
         const index = (page - 1) * ROWS_PER_PAGE + k; // 0-based position in the whole notebook
-        expect(text(sheet, `A${r}`)).toBe(index + 1);
         if (index < count) {
+          expect(text(sheet, `A${r}`)).toBe(index + 1);
           expect(text(sheet, `B${r}`)).toBe(`מוצר ${index + 1}`);
           expect(text(sheet, `D${r}`)).toBe(index + 1);
           expect(text(sheet, `E${r}`)).toBe((100 * (index + 1) + 5) / 100);
           expect(formula(sheet, `G${r}`)).toBe(`F${r}*D${r}`);
-          expect(text(sheet, `H${r}`)).toBe(index % 3 === 0 ? 'סופר 1' : 'סופר 2');
+          expect(text(sheet, `H${r}`)).toBe('סופר 1');
         } else {
-          // unused rows keep the template's empty cells
-          for (const col of 'BCDEFGHI') expect(text(sheet, `${col}${r}`)).toBeNull();
+          // unused rows of the worker's last sheet stay EMPTY, and are not numbered
+          for (const col of 'ABCDEFGHI') expect(text(sheet, `${col}${r}`)).toBeNull();
         }
         // F (מחיר ללא מע"מ) and I (הערות) are ALWAYS empty
         expect(text(sheet, `F${r}`)).toBeNull();
@@ -89,17 +92,17 @@ describe('notebook workbook: pages', () => {
   });
 
   it('writes the unit, the price in shekels (not agorot) and the worker name', async () => {
-    const { workbook } = await load([{ name: 'חלב 3% 1 ליטר', unit: 'ק"ג', quantity: 12, unitPriceAgorot: 690, scanner: 'סופר 1, סופר 2', firstCountedAt: new Date() }]);
+    const { workbook } = await load([{ name: 'חלב 3% 1 ליטר', unit: 'ק"ג', quantity: 12, unitPriceAgorot: 690, scanner: 'סופר 1', workerId: 'w1', firstCountedAt: new Date() }]);
     const sheet = workbook.worksheets[0]!;
     expect(text(sheet, 'B4')).toBe('חלב 3% 1 ליטר');
     expect(text(sheet, 'C4')).toBe('ק"ג');
     expect(text(sheet, 'D4')).toBe(12);
     expect(text(sheet, 'E4')).toBe(6.9);
-    expect(text(sheet, 'H4')).toBe('סופר 1, סופר 2');
+    expect(text(sheet, 'H4')).toBe('סופר 1');
   });
 
   it('escapes XML in names and drops control characters', async () => {
-    const { workbook } = await load([{ name: 'A & B <שמן> "x"\u0001', unit: '1/1', quantity: 1, unitPriceAgorot: 100, scanner: 'a<b', firstCountedAt: new Date() }]);
+    const { workbook } = await load([{ name: 'A & B <שמן> "x"\u0001', unit: '1/1', quantity: 1, unitPriceAgorot: 100, scanner: 'a<b', workerId: 'w1', firstCountedAt: new Date() }]);
     const sheet = workbook.worksheets[0]!;
     expect(text(sheet, 'B4')).toBe('A & B <שמן> "x"');
     expect(text(sheet, 'H4')).toBe('a<b');
@@ -174,70 +177,154 @@ describe('notebook workbook: fidelity to the template', () => {
   });
 });
 
-describe('notebook rows: one per worker per product', () => {
+describe('notebook lines: each worker\'s own scans, never merged', () => {
   const t = (n: number) => new Date(Date.UTC(2026, 11, 1, 8, 0, n));
-  const product = (id: string, quantity: number, over: Partial<NotebookProduct> = {}): NotebookProduct => ({
-    id,
-    name: `P-${id}`,
-    unitLabel: '1/1',
-    unitPriceAgorot: 500,
-    quantity,
-    createdAt: t(0),
-    ...over,
-  });
+  const product = (id: string, over: Partial<NotebookProduct> = {}): NotebookProduct => ({ id, name: `P-${id}`, unitLabel: '1/1', unitPriceAgorot: 500, ...over });
   let n = 0;
   const ev = (productId: string, userId: string, qtyDelta: number, at: number): NotebookEvent => {
     n += 1;
     return { id: `e${String(n).padStart(4, '0')}`, productId, userId, displayName: userId === 'u1' ? 'סופר 1' : userId === 'u2' ? 'סופר 2' : 'סופר 4', createdAt: t(at), qtyDelta };
   };
 
-  it("splits a product into one row per worker (sum of each worker's deltas), in the order first counted", () => {
-    const rows = planNotebookRows(
-      [product('a', 12)],
-      [ev('a', 'u2', 4, 1), ev('a', 'u1', 5, 2), ev('a', 'u1', 3, 3), ev('a', 'u1', -1, 4), ev('a', 'u2', 1, 5)],
-    );
-    // u2: 4+1 = 5 (first at 1), u1: 5+3-1 = 7 (first at 2)
-    expect(rows.map((r) => [r.scanner, r.quantity])).toEqual([
-      ['סופר 2', 5],
-      ['סופר 1', 7],
+  it("the same product counted by two workers is two lines with each worker's OWN quantity (100 and 300, never 400)", () => {
+    const rows = planNotebookRows([product('xl', { name: 'XL' })], [ev('xl', 'u1', 100, 1), ev('xl', 'u2', 300, 2)]);
+    expect(rows.map((r) => [r.name, r.scanner, r.quantity])).toEqual([
+      ['XL', 'סופר 1', 100],
+      ['XL', 'סופר 2', 300],
     ]);
-    expect(rows.every((r) => r.name === 'P-a' && r.unit === '1/1' && r.unitPriceAgorot === 500)).toBe(true);
   });
 
-  it('drops zero nets', () => {
-    const rows = planNotebookRows([product('a', 6)], [ev('a', 'u1', 6, 1), ev('a', 'u2', 3, 2), ev('a', 'u2', -3, 3)]);
-    expect(rows.map((r) => [r.scanner, r.quantity])).toEqual([['סופר 1', 6]]);
-  });
-
-  it('falls back to ONE row with the final quantity and all names when a worker net is negative', () => {
-    const rows = planNotebookRows([product('a', 8)], [ev('a', 'u1', 10, 1), ev('a', 'u2', -2, 2)]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ quantity: 8, scanner: 'סופר 1, סופר 2' });
-  });
-
-  it("falls back when the nets do not add up to the product's final quantity", () => {
-    const rows = planNotebookRows([product('a', 20)], [ev('a', 'u1', 5, 1), ev('a', 'u2', 4, 2)]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ quantity: 20, scanner: 'סופר 1, סופר 2' });
-  });
-
-  it('a product with a quantity and no counting events is one row with no scanner name', () => {
-    const rows = planNotebookRows([product('a', 3)], []);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ quantity: 3, scanner: '' });
-  });
-
-  it('excludes products whose final quantity is 0, and shows a missing unit as empty', () => {
-    const rows = planNotebookRows([product('a', 0), product('b', 2, { unitLabel: null })], [ev('a', 'u1', 5, 1), ev('a', 'u1', -5, 2), ev('b', 'u1', 2, 3)]);
-    expect(rows.map((r) => [r.name, r.unit])).toEqual([['P-b', '']]);
-  });
-
-  it('orders ALL rows by the time each was first counted, not by product', () => {
+  it("a worker's quantity is the sum of their own deltas; the lines are worker by worker, products in the order THAT worker first counted them", () => {
     const rows = planNotebookRows(
-      [product('a', 3), product('b', 2)],
-      [ev('a', 'u1', 1, 5), ev('b', 'u1', 2, 1), ev('a', 'u2', 2, 3)],
+      [product('a'), product('b'), product('c')],
+      [
+        ev('a', 'u2', 4, 1), // u2 is the first worker
+        ev('b', 'u1', 2, 2),
+        ev('c', 'u2', 7, 3),
+        ev('a', 'u1', 5, 4),
+        ev('a', 'u2', 1, 5),
+        ev('a', 'u2', -2, 6),
+        ev('b', 'u2', 9, 7),
+      ],
     );
-    expect(rows.map((r) => `${r.name}/${r.scanner}`)).toEqual(['P-b/סופר 1', 'P-a/סופר 2', 'P-a/סופר 1']);
+    expect(rows.map((r) => [r.scanner, r.name, r.quantity])).toEqual([
+      ['סופר 2', 'P-a', 3], // 4 + 1 - 2
+      ['סופר 2', 'P-c', 7],
+      ['סופר 2', 'P-b', 9],
+      ['סופר 1', 'P-b', 2],
+      ['סופר 1', 'P-a', 5],
+    ]);
+    expect(new Set(rows.map((r) => r.scanner)).size).toBe(2);
+    expect(rows.every((r) => !r.scanner.includes(','))).toBe(true);
+  });
+
+  it('skips a worker-product line whose net is 0 (and a worker who ends with no lines gets no sheet)', () => {
+    const rows = planNotebookRows([product('a'), product('b')], [ev('a', 'u1', 6, 1), ev('a', 'u2', 3, 2), ev('a', 'u2', -3, 3), ev('b', 'u2', 2, 4), ev('b', 'u2', -2, 5)]);
+    expect(rows.map((r) => [r.scanner, r.quantity])).toEqual([['סופר 1', 6]]);
+    expect(layoutNotebook(rows)).toHaveLength(1);
+  });
+
+  it("a negative net (a worker who corrected somebody else's count downward) is still that worker's own line, with the negative quantity", () => {
+    const rows = planNotebookRows([product('a')], [ev('a', 'u1', 10, 1), ev('a', 'u2', -2, 2)]);
+    expect(rows.map((r) => [r.scanner, r.quantity])).toEqual([
+      ['סופר 1', 10],
+      ['סופר 2', -2],
+    ]);
+  });
+
+  it('never merges or joins names, whatever the final product quantity is', () => {
+    const rows = planNotebookRows([product('a')], [ev('a', 'u1', 5, 1), ev('a', 'u2', 4, 2), ev('a', 'u3', 1, 3)]);
+    expect(rows.map((r) => r.scanner)).toEqual(['סופר 1', 'סופר 2', 'סופר 4']);
+  });
+
+  it('shows a missing unit as empty, ignores zero-delta events and events of unknown products', () => {
+    const rows = planNotebookRows([product('b', { unitLabel: null })], [ev('b', 'u1', 2, 1), ev('b', 'u1', 0, 2), ev('zzz', 'u1', 4, 3)]);
+    expect(rows.map((r) => [r.name, r.unit, r.quantity])).toEqual([['P-b', '', 2]]);
+  });
+
+  it('a product with no counting events is not in the book (there is no worker to put it under)', () => {
+    expect(planNotebookRows([product('a')], [])).toEqual([]);
+  });
+});
+
+describe('notebook layout: one worker per sheet', () => {
+  const A = { id: 'wa', name: 'סופר 1' };
+  const B = { id: 'wb', name: 'סופר 2' };
+
+  it('2 workers with 10 and 40 lines -> 3 sheets: A 10 lines; B 35 + 5; numbers continue 1..50; empty rows unnumbered', async () => {
+    const rows = [...makeRows(10, A, 1), ...makeRows(40, B, 11)];
+    const layout = layoutNotebook(rows);
+    expect(layout.map((page) => page.length)).toEqual([10, 35, 5]);
+    expect(layout.map((page) => [...new Set(page.map((r) => r.scanner))])).toEqual([[A.name], [B.name], [B.name]]);
+
+    const { built, workbook } = await load(rows);
+    expect(built.pages).toBe(3);
+    expect(built.rows).toBe(50);
+    expect(workbook.worksheets.map((s) => s.name)).toEqual(['גיליון1', 'גיליון2', 'גיליון3']);
+
+    const used = [10, 35, 5];
+    let expectedNumber = 0;
+    workbook.worksheets.forEach((sheet, i) => {
+      expect(text(sheet, 'A2')).toBe(`${PAGE_PREFIX}${i + 1} מתוך 3`);
+      for (let k = 0; k < ROWS_PER_PAGE; k += 1) {
+        const r = 4 + k;
+        if (k < used[i]!) {
+          expectedNumber += 1;
+          expect(text(sheet, `A${r}`)).toBe(expectedNumber);
+          expect(text(sheet, `H${r}`)).toBe(i === 0 ? A.name : B.name);
+          expect(text(sheet, `B${r}`)).toBe(`מוצר ${expectedNumber}`);
+          expect(formula(sheet, `G${r}`)).toBe(`F${r}*D${r}`);
+        } else {
+          for (const col of 'ABCDEFGHI') expect(text(sheet, `${col}${r}`)).toBeNull();
+        }
+        expect(text(sheet, `F${r}`)).toBeNull();
+      }
+      expect(formula(sheet, 'G39')).toBe('SUM(G4:G38)');
+    });
+    expect(expectedNumber).toBe(50);
+  });
+
+  it('a worker with exactly 35 lines fills one sheet and the next worker starts a new one (no empty sheet in between)', () => {
+    const layout = layoutNotebook([...makeRows(35, A, 1), ...makeRows(1, B, 36)]);
+    expect(layout.map((page) => page.length)).toEqual([35, 1]);
+  });
+
+  it('three workers with uneven counts never share a sheet; the same product shows on both workers\' sheets', async () => {
+    const C = { id: 'wc', name: 'סופר 4' };
+    const rows = [...makeRows(3, A, 1), ...makeRows(36, B, 4), ...makeRows(2, C, 40)];
+    rows[0] = { ...rows[0]!, name: 'XL', quantity: 100 };
+    rows[3] = { ...rows[3]!, name: 'XL', quantity: 300 };
+    const { built, workbook } = await load(rows);
+    expect(built.pages).toBe(4); // A:1, B:2 (35+1), C:1
+    const sheets = workbook.worksheets;
+    expect(sheets.map((s) => text(s, 'A2'))).toEqual([1, 2, 3, 4].map((p) => `${PAGE_PREFIX}${p} מתוך 4`));
+    const scannersOf = (sheet: ExcelJS.Worksheet) => new Set(Array.from({ length: ROWS_PER_PAGE }, (_u, k) => text(sheet, `H${4 + k}`)).values());
+    expect([...scannersOf(sheets[0]!)].filter((v) => v !== null)).toEqual([A.name]);
+    expect([...scannersOf(sheets[1]!)].filter((v) => v !== null)).toEqual([B.name]);
+    expect([...scannersOf(sheets[2]!)].filter((v) => v !== null)).toEqual([B.name]);
+    expect([...scannersOf(sheets[3]!)].filter((v) => v !== null)).toEqual([C.name]);
+    expect([text(sheets[0]!, 'B4'), text(sheets[0]!, 'D4'), text(sheets[0]!, 'H4')]).toEqual(['XL', 100, A.name]);
+    expect([text(sheets[1]!, 'B4'), text(sheets[1]!, 'D4'), text(sheets[1]!, 'H4')]).toEqual(['XL', 300, B.name]);
+    // numbering: A 1-3, B 4-39, C 40-41
+    expect(text(sheets[1]!, 'A4')).toBe(4);
+    expect(text(sheets[2]!, 'A4')).toBe(39);
+    expect(text(sheets[3]!, 'A4')).toBe(40);
+    expect(text(sheets[3]!, 'A5')).toBe(41);
+    expect(text(sheets[3]!, 'A6')).toBeNull();
+  });
+
+  it('a negative correction line is written with its negative quantity', async () => {
+    const rows = planNotebookRows(
+      [{ id: 'a', name: 'מוצר', unitLabel: '1/1', unitPriceAgorot: 500 }],
+      [
+        { id: 'e1', productId: 'a', userId: 'u1', displayName: A.name, createdAt: new Date(Date.UTC(2026, 11, 1, 8, 0, 1)), qtyDelta: 10 },
+        { id: 'e2', productId: 'a', userId: 'u2', displayName: B.name, createdAt: new Date(Date.UTC(2026, 11, 1, 8, 0, 2)), qtyDelta: -2 },
+      ],
+    );
+    const { workbook } = await load(rows);
+    expect(workbook.worksheets).toHaveLength(2);
+    expect([text(workbook.worksheets[0]!, 'D4'), text(workbook.worksheets[0]!, 'H4')]).toEqual([10, A.name]);
+    expect([text(workbook.worksheets[1]!, 'A4'), text(workbook.worksheets[1]!, 'D4'), text(workbook.worksheets[1]!, 'H4')]).toEqual([2, -2, B.name]);
   });
 });
 
@@ -288,7 +375,7 @@ describe('GET /api/excel/export/template', () => {
     await event(b.user, milk, 4);
     await event(a.user, milk, 3); // milk: a 8, b 4
     await event(a.user, eggs, 10);
-    await event(b.user, eggs, -2, 'QTY_REMOVE'); // eggs: b is negative -> one row, both names
+    await event(b.user, eggs, -2, 'QTY_REMOVE'); // eggs: a 10, b -2 (a correction)
     await event(a.user, empty, 1);
     await event(a.user, empty, -1, 'QTY_REMOVE');
     return { a, b, session, milk, eggs };
@@ -302,21 +389,25 @@ describe('GET /api/excel/export/template', () => {
     const disposition = decodeURIComponent(String(res.headers['content-disposition']));
     expect(disposition).toContain('ספירת מלאי 2026 - ספירת סוף שנה - ');
     expect(disposition).toMatch(/\d{4}-\d{2}-\d{2}\.xlsx/);
-    expect(JSON.parse(String(res.headers['x-export-rows']))).toEqual({ rows: 3, pages: 1 });
+    expect(JSON.parse(String(res.headers['x-export-rows']))).toEqual({ rows: 4, pages: 2 });
 
-    const sheet = (await readWorkbook(res.body as Buffer)).worksheets[0]!;
-    expect(text(sheet, 'A2')).toBe(`${PAGE_PREFIX}1 מתוך 1`);
-    // milk first counted earliest: a 8, b 4; then eggs as ONE row (fallback) with both names; "ריק" has quantity 0: excluded
-    expect([text(sheet, 'B4'), text(sheet, 'C4'), text(sheet, 'D4'), text(sheet, 'E4'), text(sheet, 'H4')]).toEqual(['חלב', '1/6', 8, 6.9, 'סופר 1']);
-    expect([text(sheet, 'B5'), text(sheet, 'D5'), text(sheet, 'H5')]).toEqual(['חלב', 4, 'סופר 2']);
-    expect([text(sheet, 'B6'), text(sheet, 'C6'), text(sheet, 'D6'), text(sheet, 'E6'), text(sheet, 'H6')]).toEqual(['ביצים', null, 8, 19.9, 'סופר 1, סופר 2']);
-    expect(text(sheet, 'B7')).toBeNull();
-    expect(formula(sheet, 'G6')).toBe('F6*D6');
+    const sheets = (await readWorkbook(res.body as Buffer)).worksheets;
+    expect(sheets).toHaveLength(2);
+    expect(text(sheets[0]!, 'A2')).toBe(`${PAGE_PREFIX}1 מתוך 2`);
+    expect(text(sheets[1]!, 'A2')).toBe(`${PAGE_PREFIX}2 מתוך 2`);
+    // Sheet 1 is worker a only: milk 8, eggs 10 ("ריק" nets to 0: skipped). Sheet 2 is worker b only: milk 4, eggs -2 (a correction).
+    expect([text(sheets[0]!, 'A4'), text(sheets[0]!, 'B4'), text(sheets[0]!, 'C4'), text(sheets[0]!, 'D4'), text(sheets[0]!, 'E4'), text(sheets[0]!, 'H4')]).toEqual([1, 'חלב', '1/6', 8, 6.9, 'סופר 1']);
+    expect([text(sheets[0]!, 'A5'), text(sheets[0]!, 'B5'), text(sheets[0]!, 'C5'), text(sheets[0]!, 'D5'), text(sheets[0]!, 'E5'), text(sheets[0]!, 'H5')]).toEqual([2, 'ביצים', null, 10, 19.9, 'סופר 1']);
+    expect([text(sheets[0]!, 'A6'), text(sheets[0]!, 'B6'), text(sheets[0]!, 'H6')]).toEqual([null, null, null]);
+    expect([text(sheets[1]!, 'A4'), text(sheets[1]!, 'B4'), text(sheets[1]!, 'D4'), text(sheets[1]!, 'H4')]).toEqual([3, 'חלב', 4, 'סופר 2']);
+    expect([text(sheets[1]!, 'A5'), text(sheets[1]!, 'B5'), text(sheets[1]!, 'D5'), text(sheets[1]!, 'H5')]).toEqual([4, 'ביצים', -2, 'סופר 2']);
+    expect(text(sheets[1]!, 'B6')).toBeNull();
+    expect(formula(sheets[0]!, 'G5')).toBe('F5*D5');
 
     const events = await app.prisma.auditEvent.findMany({ where: { action: 'EXCEL_EXPORT', countSessionId: session.id } });
     expect(events).toHaveLength(1);
     expect(events[0]?.userId).toBe(a.user.id);
-    expect(JSON.parse(events[0]?.newValue ?? '{}')).toMatchObject({ kind: 'COUNT_NOTEBOOK_TEMPLATE', rows: 3, pages: 1 });
+    expect(JSON.parse(events[0]?.newValue ?? '{}')).toMatchObject({ kind: 'COUNT_NOTEBOOK_TEMPLATE', rows: 4, pages: 2 });
   });
 
   it('a product that still carries an older unit label (יחידה / מארז / קרטון / free text) exports it exactly as stored', async () => {
@@ -326,10 +417,9 @@ describe('GET /api/excel/export/template', () => {
     const res = await asBinary(a.agent.get('/api/excel/export/template').query({ countSessionId: session.id }));
     expect(res.status).toBe(200);
     const sheet = (await readWorkbook(res.body as Buffer)).worksheets[0]!;
-    // milk: two rows (a 8, b 4); eggs: one row. The unit is NOT converted to 1/N and not translated.
+    // worker a's sheet: milk 8, eggs 10. The unit is NOT converted to 1/N and not translated.
     expect([text(sheet, 'B4'), text(sheet, 'C4'), text(sheet, 'D4')]).toEqual(['חלב', 'קרטון', 8]);
-    expect([text(sheet, 'B5'), text(sheet, 'C5'), text(sheet, 'D5')]).toEqual(['חלב', 'קרטון', 4]);
-    expect([text(sheet, 'B6'), text(sheet, 'C6'), text(sheet, 'D6')]).toEqual(['ביצים', 'ק"ג', 8]);
+    expect([text(sheet, 'B5'), text(sheet, 'C5'), text(sheet, 'D5')]).toEqual(['ביצים', 'ק"ג', 10]);
   });
 
   it('works for a session that is not the active one, and for an empty session (the blank template)', async () => {

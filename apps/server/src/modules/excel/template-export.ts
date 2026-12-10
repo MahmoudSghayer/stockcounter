@@ -41,9 +41,6 @@ export interface NotebookProduct {
   name: string;
   unitLabel: string | null;
   unitPriceAgorot: number;
-  /** The product's final quantity. */
-  quantity: number;
-  createdAt: Date;
 }
 
 export interface NotebookEvent {
@@ -56,79 +53,102 @@ export interface NotebookEvent {
   qtyDelta: number;
 }
 
-/** One printed row: a worker's count of a product (or, in the fallback, the whole product). */
+/** One printed line: ONE worker's own count of ONE product. */
 export interface NotebookRow {
   name: string;
   unit: string;
   quantity: number;
   unitPriceAgorot: number;
+  /** Exactly one worker's name. */
   scanner: string;
+  /** Who counted it: a sheet never holds two workers. */
+  workerId: string;
   firstCountedAt: Date;
 }
 
-interface WorkerNet {
-  name: string;
-  net: number;
-  firstAt: Date;
-  firstId: string;
+/** A line placed on a sheet, with its running number across the whole file. */
+export interface NotebookPageRow extends NotebookRow {
+  number: number;
 }
 
 const byTimeThenId = (a: { createdAt: Date; id: string }, b: { createdAt: Date; id: string }): number =>
   a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id);
 
+interface WorkerPlan {
+  workerId: string;
+  name: string;
+  firstAt: Date;
+  firstId: string;
+  lines: Map<string, { quantity: number; firstAt: Date; firstId: string }>;
+}
+
 /**
- * The notebook rows of a session: ONE ROW PER WORKER PER PRODUCT (the worker's quantity = the sum of their
- * `qtyDelta`), in the order each row was first counted, like a paper notebook.
- * - zero nets are dropped, and products whose final quantity is 0 are left out;
- * - when a worker's net is negative, or the nets do not add up to the product's final quantity, the product falls
- *   back to ONE row with the final quantity and every contributing name joined ("סופר 1, סופר 2").
+ * The count-book lines of a session. Every worker's own scans are their own lines, never merged with anybody else's:
+ * - a worker's quantity for a product is the sum of THEIR OWN count `qtyDelta` for it (a negative net, a worker
+ *   correcting somebody else's count downward, is shown as that worker's own line with the negative quantity);
+ * - a line whose net is 0 is skipped;
+ * - the lines come worker by worker (in the order of each worker's first count in the session), and inside a worker
+ *   in the order that worker first counted each product. Excel-import quantities belong to the importing admin.
+ * `products` only supplies the name, unit and price; an event of a product that is not in the list is ignored.
  */
 export function planNotebookRows(products: readonly NotebookProduct[], events: readonly NotebookEvent[]): NotebookRow[] {
-  const eventsByProduct = new Map<string, NotebookEvent[]>();
-  for (const event of events) {
-    if (event.qtyDelta === 0) continue;
-    const list = eventsByProduct.get(event.productId);
-    if (list) list.push(event);
-    else eventsByProduct.set(event.productId, [event]);
+  const productById = new Map(products.map((product) => [product.id, product] as const));
+  const workers = new Map<string, WorkerPlan>();
+
+  for (const event of [...events].sort(byTimeThenId)) {
+    if (event.qtyDelta === 0 || !productById.has(event.productId)) continue;
+    let worker = workers.get(event.userId);
+    if (!worker) {
+      worker = { workerId: event.userId, name: event.displayName, firstAt: event.createdAt, firstId: event.id, lines: new Map() };
+      workers.set(event.userId, worker);
+    }
+    const line = worker.lines.get(event.productId);
+    if (line) line.quantity += event.qtyDelta;
+    else worker.lines.set(event.productId, { quantity: event.qtyDelta, firstAt: event.createdAt, firstId: event.id });
   }
 
-  const planned: Array<NotebookRow & { productId: string; index: number }> = [];
-  for (const product of products) {
-    if (product.quantity === 0) continue;
-    const own = [...(eventsByProduct.get(product.id) ?? [])].sort(byTimeThenId);
-
-    const workers = new Map<string, WorkerNet>();
-    for (const event of own) {
-      const worker = workers.get(event.userId);
-      if (worker) worker.net += event.qtyDelta;
-      else workers.set(event.userId, { name: event.displayName, net: event.qtyDelta, firstAt: event.createdAt, firstId: event.id });
-    }
-    const nets = [...workers.values()];
-    const total = nets.reduce((sum, worker) => sum + worker.net, 0);
-    const consistent = nets.length > 0 && nets.every((worker) => worker.net >= 0) && total === product.quantity;
-
-    const common = { name: product.name, unit: product.unitLabel ?? '', unitPriceAgorot: product.unitPriceAgorot, productId: product.id };
-    if (consistent) {
-      nets
-        .filter((worker) => worker.net > 0)
-        .sort((a, b) => a.firstAt.getTime() - b.firstAt.getTime() || a.firstId.localeCompare(b.firstId))
-        .forEach((worker, index) => {
-          planned.push({ ...common, quantity: worker.net, scanner: worker.name, firstCountedAt: worker.firstAt, index });
-        });
-    } else {
-      const names = [...new Set(nets.map((worker) => worker.name))];
-      planned.push({ ...common, quantity: product.quantity, scanner: names.join(', '), firstCountedAt: own[0]?.createdAt ?? product.createdAt, index: 0 });
+  const rows: NotebookRow[] = [];
+  const ordered = [...workers.values()].sort((a, b) => a.firstAt.getTime() - b.firstAt.getTime() || a.firstId.localeCompare(b.firstId));
+  for (const worker of ordered) {
+    const lines = [...worker.lines.entries()]
+      .filter(([, line]) => line.quantity !== 0)
+      .sort(([, a], [, b]) => a.firstAt.getTime() - b.firstAt.getTime() || a.firstId.localeCompare(b.firstId));
+    for (const [productId, line] of lines) {
+      const product = productById.get(productId)!;
+      rows.push({
+        name: product.name,
+        unit: product.unitLabel ?? '',
+        quantity: line.quantity,
+        unitPriceAgorot: product.unitPriceAgorot,
+        scanner: worker.name,
+        workerId: worker.workerId,
+        firstCountedAt: line.firstAt,
+      });
     }
   }
+  return rows;
+}
 
-  planned.sort(
-    (a, b) =>
-      a.firstCountedAt.getTime() - b.firstCountedAt.getTime() ||
-      a.name.localeCompare(b.name) ||
-      a.productId.localeCompare(b.productId) ||
-      a.index - b.index,
-  );
-  return planned.map(({ name, unit, quantity, unitPriceAgorot, scanner, firstCountedAt }) => ({ name, unit, quantity, unitPriceAgorot, scanner, firstCountedAt }));
+/**
+ * Split the lines (already ordered worker by worker) into sheets of 35: a worker's lines fill their own sheets, the
+ * unused rows of their last sheet stay empty, and the next worker starts on a NEW sheet. Lines are numbered 1, 2, 3...
+ * through the whole file, so the empty rows are not numbered. No lines at all is one blank sheet.
+ */
+export function layoutNotebook(rows: readonly NotebookRow[]): NotebookPageRow[][] {
+  const pages: NotebookPageRow[][] = [];
+  let current: NotebookPageRow[] = [];
+  let number = 0;
+  for (const row of rows) {
+    const previous = current[current.length - 1];
+    if (current.length > 0 && (current.length === ROWS_PER_PAGE || previous?.workerId !== row.workerId)) {
+      pages.push(current);
+      current = [];
+    }
+    number += 1;
+    current.push({ ...row, number });
+  }
+  if (current.length > 0) pages.push(current);
+  return pages.length > 0 ? pages : [[]];
 }
 
 // --- 2. writing the rows into the template ---------------------------------------------------------------------------
@@ -149,7 +169,7 @@ function xmlUnescape(text: string): string {
   return text.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 }
 
-type CellContent = { kind: 'text'; value: string } | { kind: 'number'; value: number } | { kind: 'formula'; formula: string; cached: number };
+type CellContent = { kind: 'empty' } | { kind: 'text'; value: string } | { kind: 'number'; value: number } | { kind: 'formula'; formula: string; cached: number };
 
 /** Replace one cell of the template's sheet XML, keeping its reference and style (`s`); throws if the cell is not there. */
 function setCell(xml: string, ref: string, content: CellContent): string {
@@ -157,6 +177,8 @@ function setCell(xml: string, ref: string, content: CellContent): string {
   if (!pattern.test(xml)) throw new Error(`The template has no cell ${ref}`);
   return xml.replace(pattern, (_match, style: string) => {
     switch (content.kind) {
+      case 'empty':
+        return `<c r="${ref}" s="${style}"/>`;
       case 'text':
         return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlText(content.value)}</t></is></c>`;
       case 'number':
@@ -168,8 +190,9 @@ function setCell(xml: string, ref: string, content: CellContent): string {
 }
 
 /** The cells of one filled row. F (מחיר ללא מע"מ) and I (הערות) are not written: they stay as in the template. */
-function rowCells(row: NotebookRow, r: number): Array<[string, CellContent]> {
+function rowCells(row: NotebookPageRow, r: number): Array<[string, CellContent]> {
   return [
+    [`A${r}`, { kind: 'number', value: row.number }],
     [`B${r}`, { kind: 'text', value: row.name }],
     [`C${r}`, { kind: 'text', value: row.unit }],
     [`D${r}`, { kind: 'number', value: row.quantity }],
@@ -180,16 +203,19 @@ function rowCells(row: NotebookRow, r: number): Array<[string, CellContent]> {
 }
 
 /** The sheet XML of page `page` of `pages`: the template's, with only the data cells replaced. */
-function fillPage(templateSheet: string, pagePrefix: string, rows: readonly NotebookRow[], page: number, pages: number): string {
+function fillPage(templateSheet: string, pagePrefix: string, rows: readonly NotebookPageRow[], page: number, pages: number): string {
   // Row 2: " אקסטרא מארקט מג'ד אלכרום     מס' דף _     _" becomes "... מס' דף N מתוך T".
   let xml = setCell(templateSheet, 'A2', { kind: 'text', value: `${pagePrefix}${page} מתוך ${pages}` });
 
   for (let k = 0; k < ROWS_PER_PAGE; k += 1) {
     const r = FIRST_ROW + k;
-    // Numbers are continuous across the pages. Every row is numbered, like a pre-printed notebook (page 1 = the template's 1..35).
-    xml = setCell(xml, `A${r}`, { kind: 'number', value: (page - 1) * ROWS_PER_PAGE + k + 1 });
     const row = rows[k];
-    if (!row) continue;
+    if (!row) {
+      // An unused row of a worker's last sheet stays EMPTY. The template pre-prints 1..35 in column A, but the numbers
+      // continue through the whole file (one worker per sheet), so a printed 1..35 here would repeat numbers: it is cleared.
+      xml = setCell(xml, `A${r}`, { kind: 'empty' });
+      continue;
+    }
     for (const [ref, content] of rowCells(row, r)) xml = setCell(xml, ref, content);
   }
   xml = setCell(xml, 'G39', { kind: 'formula', formula: `SUM(G${FIRST_ROW}:G${LAST_ROW})`, cached: 0 });
@@ -221,12 +247,13 @@ async function readPart(zip: JSZip, name: string): Promise<string> {
 }
 
 /**
- * The notebook workbook: `max(1, ceil(rows / 35))` sheets, each an exact copy of the template ("גיליון1", "גיליון2", ...).
- * With no rows it is the blank template with "1 מתוך 1".
+ * The notebook workbook: one sheet per `layoutNotebook` page ("גיליון1", "גיליון2", ...), each an exact copy of the template
+ * with "N מתוך T" counting the sheets of the whole file. With no rows it is one blank sheet "1 מתוך 1".
  */
 export async function buildNotebookWorkbook(rows: readonly NotebookRow[], template: Buffer): Promise<NotebookWorkbook> {
   const zip = await JSZip.loadAsync(template);
-  const pages = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE));
+  const layout = layoutNotebook(rows);
+  const pages = layout.length;
 
   const templateSheet = await readPart(zip, 'xl/worksheets/sheet1.xml');
   const strings = await readPart(zip, 'xl/sharedStrings.xml');
@@ -234,7 +261,7 @@ export async function buildNotebookWorkbook(rows: readonly NotebookRow[], templa
   if (!prefixMatch?.[1]) throw new Error('The template page-number text was not found in the shared strings');
   const pagePrefix = xmlUnescape(prefixMatch[1]);
 
-  zip.file('xl/worksheets/sheet1.xml', fillPage(templateSheet, pagePrefix, rows.slice(0, ROWS_PER_PAGE), 1, pages));
+  zip.file('xl/worksheets/sheet1.xml', fillPage(templateSheet, pagePrefix, layout[0] ?? [], 1, pages));
 
   if (pages > 1) {
     let workbook = await readPart(zip, 'xl/workbook.xml');
@@ -252,7 +279,7 @@ export async function buildNotebookWorkbook(rows: readonly NotebookRow[], templa
     let typeEntries = '';
     for (let page = 2; page <= pages; page += 1) {
       const part = `xl/worksheets/sheet${page}.xml`;
-      zip.file(part, fillPage(templateSheet, pagePrefix, rows.slice((page - 1) * ROWS_PER_PAGE, page * ROWS_PER_PAGE), page, pages));
+      zip.file(part, fillPage(templateSheet, pagePrefix, layout[page - 1] ?? [], page, pages));
       const rid = `rId${nextId}`;
       nextId += 1;
       sheetEntries += `<sheet name="${SHEET_NAME_PREFIX}${page}" sheetId="${firstNewSheetId + page - 2}" r:id="${rid}"/>`;
@@ -317,8 +344,8 @@ export async function buildSessionNotebook(ctx: AppContext, query: ExportTemplat
   // One batch = one read snapshot: the products and the events they are measured against agree.
   const [products, events] = await ctx.prisma.$transaction([
     ctx.prisma.product.findMany({
-      where: { countSessionId: session.id, quantity: { not: 0 } },
-      select: { id: true, name: true, unitLabel: true, unitPriceAgorot: true, quantity: true, createdAt: true },
+      where: { countSessionId: session.id },
+      select: { id: true, name: true, unitLabel: true, unitPriceAgorot: true },
     }),
     ctx.prisma.auditEvent.findMany({
       where: { countSessionId: session.id, action: { in: [...COUNT_ACTIONS] }, qtyDelta: { not: null }, productId: { not: null } },

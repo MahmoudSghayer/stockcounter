@@ -150,7 +150,7 @@
     },
     "notebook": {
       "heading": "Printable count book",
-      "intro": "The count is written into your own template (ספירת מלאי 2026) without changing anything in it: 35 rows per sheet, one more sheet for every 35 rows. Price without VAT and Notes stay empty.",
+      "intro": "The count is written into your own template (ספירת מלאי 2026) without changing anything in it: 35 rows per sheet. Each sheet belongs to ONE worker: every worker's own counts are their own lines (never merged with another worker's), unused rows stay empty, and the next worker starts a new sheet. Price without VAT and Notes stay empty.",
       "download": "Download printable count book",
       "preparing": "Preparing the notebook…",
       "done": "Notebook downloaded: {{name}}"
