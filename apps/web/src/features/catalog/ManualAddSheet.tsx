@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatILS } from '@stockcounter/shared';
 import type { CatalogCreateResponse, CatalogDuplicateDetails, Locale, ProductDto } from '@stockcounter/shared';
@@ -21,6 +22,10 @@ export interface ManualAddSheetProps {
   context: 'catalog' | 'count';
   /** The barcode to start with (a scanned one); the box can still be changed or emptied. */
   initialBarcode?: string;
+  /** More to start with (the scanner's name search: a catalog item or an earlier product, to be confirmed). Every field can still be changed. */
+  initial?: { barcode?: string; name?: string; unitLabel?: string | null; priceAgorot?: number | null };
+  /** A note above the form (where the prefilled values come from). */
+  notice?: ReactNode;
   /** Saved: the catalog item and, in `count`, the product that was created in the count. */
   onSaved: (result: CatalogCreateResponse) => void;
   /** `count` only: the barcode is already a product of this count; the person chose to open it. */
@@ -32,7 +37,7 @@ export interface ManualAddSheetProps {
  * No barcode: the app makes an internal code (SC-…) so the product can be found and counted by name. A barcode that already
  * exists is never created twice: the existing item is shown instead.
  */
-export function ManualAddSheet({ open, onClose, context, initialBarcode, onSaved, onOpenProduct }: ManualAddSheetProps) {
+export function ManualAddSheet({ open, onClose, context, initialBarcode, initial, notice, onSaved, onOpenProduct }: ManualAddSheetProps) {
   const { t, i18n } = useTranslation('catalog');
   const locale: Locale = i18n.resolvedLanguage === 'en' ? 'en' : 'he';
   const errorMessage = useErrorMessage();
@@ -123,7 +128,8 @@ export function ManualAddSheet({ open, onClose, context, initialBarcode, onSaved
 
           <CatalogItemForm
             barcodeMode="optional"
-            {...(initialBarcode ? { initial: { barcode: initialBarcode } } : {})}
+            {...(initialBarcode || initial ? { initial: { ...(initialBarcode ? { barcode: initialBarcode } : {}), ...initial } } : {})}
+            notice={notice}
             submitLabel={context === 'count' ? t('manual.submitCount') : t('manual.submit')}
             onSubmit={submit}
             onCancel={close}

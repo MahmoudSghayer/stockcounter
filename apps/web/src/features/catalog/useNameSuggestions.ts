@@ -14,7 +14,12 @@ export const SUGGEST_DEBOUNCE_MS = 200;
  * arrives, so the list does not flicker between key presses.
  */
 export function useNameSuggestions(text: string, enabled: boolean): NameSuggestion[] {
-  const [suggestions, setSuggestions] = useState<NameSuggestion[]>([]);
+  return useNameSuggestionState(text, enabled).suggestions;
+}
+
+/** The same, and `pending`: the answer for the current text has not arrived yet (so "nothing found" is not shown too early). */
+export function useNameSuggestionState(text: string, enabled: boolean): { suggestions: NameSuggestion[]; pending: boolean } {
+  const [answer, setAnswer] = useState<{ query: string; suggestions: NameSuggestion[] }>({ query: '', suggestions: [] });
   const query = text.trim();
   const active = enabled && query.length >= SUGGEST_MIN_CHARS;
 
@@ -24,10 +29,10 @@ export function useNameSuggestions(text: string, enabled: boolean): NameSuggesti
     const timer = window.setTimeout(() => {
       catalogApi.suggest(query).then(
         (response) => {
-          if (current) setSuggestions(response.suggestions);
+          if (current) setAnswer({ query, suggestions: response.suggestions });
         },
         () => {
-          if (current) setSuggestions([]);
+          if (current) setAnswer({ query, suggestions: [] });
         },
       );
     }, SUGGEST_DEBOUNCE_MS);
@@ -37,5 +42,5 @@ export function useNameSuggestions(text: string, enabled: boolean): NameSuggesti
     };
   }, [active, query]);
 
-  return active ? suggestions : [];
+  return { suggestions: active ? answer.suggestions : [], pending: active && answer.query !== query };
 }

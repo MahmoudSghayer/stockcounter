@@ -58,6 +58,16 @@ export type SubmitResult =
   | { queued: false; response: QuantityOperationResponse }
   | { queued: true; product: ProductDto; qtyDelta: number };
 
+/** What an undo did: `removed` = the count never left the phone (dropped from the queue); `reversed` = the opposite count was made. */
+export type UndoResult = { kind: 'removed'; qtyDelta: number } | { kind: 'reversed'; result: SubmitResult };
+
+/** The exact opposite of an ADD/REMOVE body: same product units (amount, or packs/singles with the same pack barcode), a NEW `clientOpId`. */
+export function oppositeBody(original: QuantityRequest, now: Date): QuantityRequest {
+  if (original.op !== 'ADD' && original.op !== 'REMOVE') throw new Error('only ADD and REMOVE can be undone');
+  const { clientOpId, countedAt: _countedAt, undoOf: _undoOf, reason: _reason, ...units } = original;
+  return { ...units, op: original.op === 'ADD' ? 'REMOVE' : 'ADD', clientOpId: newClientOpId(), countedAt: now.toISOString(), undoOf: clientOpId };
+}
+
 export interface SubmitOptions {
   /** The barcode that was scanned or typed. */
   barcode: string;
@@ -394,12 +404,36 @@ export class OfflineEngine {
         return { queued: false, response };
       } catch (error) {
         if (!isNetworkError(error)) throw error;
+        return this.enqueueQuantity(product, body, options, true); // the request may have reached the server before the connection died
       }
     }
-    return this.enqueueQuantity(product, body, options);
+    return this.enqueueQuantity(product, body, options, false);
   }
 
-  private async enqueueQuantity(product: ProductDto, body: QuantityRequest, options: SubmitOptions): Promise<SubmitResult> {
+  /**
+   * UNDO of this worker's last ADD/REMOVE (`original` is the body that was sent for it, `product` the product as last known).
+   *  - the count is still on the phone and was never sent: it is simply removed from the queue (nothing reaches the server);
+   *  - otherwise (already sent, in flight, or maybe sent): the exact OPPOSITE op, with a new `clientOpId` and `undoOf`, goes
+   *    through the normal path: straight to the server when online, queued behind the older counts when not.
+   * A refusal (e.g. NEGATIVE_QUANTITY because somebody else changed the quantity meanwhile) is thrown as the server said it.
+   */
+  async undoQuantity(product: ProductDto, original: QuantityRequest, options: SubmitOptions): Promise<UndoResult> {
+    const queued = await this.store.getOp(original.clientOpId);
+    if (queued && queued.kind === 'QTY' && queued.userId === this.userId && queued.maybeSent !== true && (queued.state === 'error' || (queued.state === 'pending' && queued.attempts === 0))) {
+      await this.store.removeOp(queued.clientOpId);
+      await this.reloadOps();
+      this.broadcast();
+      return { kind: 'removed', qtyDelta: -queued.delta };
+    }
+    return { kind: 'reversed', result: await this.submitQuantity(product, oppositeBody(original, new Date(this.now())), options) };
+  }
+
+  /** Products of the ACTIVE count whose name matches the typed text (any script), from the phone's own copy: works offline. As last confirmed (add `pendingByProduct` for the optimistic total). */
+  searchActive(text: string, limit?: number): ProductDto[] {
+    return this.catalog.search(text, limit);
+  }
+
+  private async enqueueQuantity(product: ProductDto, body: QuantityRequest, options: SubmitOptions, maybeSent: boolean): Promise<SubmitResult> {
     const units = unitsOf(product, body);
     const delta = body.op === 'REMOVE' ? -units : units;
     const op: NewOp = {
@@ -415,6 +449,7 @@ export class OfflineEngine {
       barcode: options.barcode,
       delta,
       body,
+      ...(maybeSent ? { maybeSent: true } : {}),
       ...(options.scan ? { scan: options.scan } : {}),
     };
     await this.store.addOp(op);

@@ -64,6 +64,15 @@ the reason; tap **Try again**, or show it to an admin.
 - A different person signing in on the same phone does **not** send the first person's queue: it stays with its owner.
 - A removal (−) can be refused later (`NEGATIVE_QUANTITY`) if someone else lowered the quantity in the meantime. It becomes a kept error.
 
+## Undo and search by name, offline
+
+- **Undo** (the button on the success banner, 10 seconds): if the count is still waiting on the phone and was never sent, Undo
+  simply removes it from the queue (nothing reaches the server). If it was already sent (or might have been: the connection dropped
+  while it was sent), the opposite count is queued behind it with `undoOf`; the server checks it when it arrives. See
+  `docs/HANDOFF-F.md`.
+- **Search by name** searches the phone's own copy of the active count when offline (the shop catalog and earlier counts need the
+  server); a note says so.
+
 ## Try it on a real phone
 
 1. Open the app, sign in, open **Scanner**, wait for the green **Online** badge (the panel under the badge says how many products were copied).

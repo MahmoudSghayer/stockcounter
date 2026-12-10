@@ -99,6 +99,14 @@ export class FakeServer {
       if (!this.sessionActive) return Promise.reject(apiError(409, 'SESSION_NOT_ACTIVE'));
       const product = this.products.get(productId);
       if (!product) return Promise.reject(apiError(404, 'NOT_FOUND'));
+      if (body.op === 'SET' && body.quantity !== undefined) {
+        const target = body.quantity;
+        const set: ProductDto = { ...product, quantity: target, valueAgorot: target * product.unitPriceAgorot, version: product.version + 1 };
+        this.products.set(productId, set);
+        const setResponse = { product: structuredClone(set), event: {} as never, qtyDelta: target - product.quantity } satisfies QuantityOperationResponse;
+        this.processed.set(body.clientOpId, setResponse);
+        return Promise.resolve(structuredClone(setResponse));
+      }
       if (body.op !== 'ADD' && body.op !== 'REMOVE') return Promise.reject(apiError(400, 'VALIDATION_ERROR'));
       const per = product.barcodes.find((b) => b.barcode === body.barcodeUsed)?.unitsPerScan ?? 1;
       const units = body.amount ?? (body.packs ?? 0) * per + (body.singles ?? 0);

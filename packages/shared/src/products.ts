@@ -214,6 +214,12 @@ export const addRemoveQuantitySchema = z
     op: z.enum(['ADD', 'REMOVE']),
     ...unitsFields,
     countedAt: countedAtSchema.optional(),
+    /**
+     * UNDO: the `clientOpId` of the worker's own earlier ADD/REMOVE that this operation reverses. The server checks that it
+     * was this worker's, on this product, the exact opposite amount and not undone yet; the audit event gets `meta.undoOf`
+     * (the original event's id). Absent = an ordinary count.
+     */
+    undoOf: clientOpIdSchema.optional(),
   })
   .superRefine(validateUnitsExpression);
 

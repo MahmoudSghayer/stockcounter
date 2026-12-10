@@ -136,6 +136,34 @@ photo scan.
 
 If the PC's address changes, change the address in the same box (or use a fixed address, see above).
 
+## An icon on the home screen ("ספירת מלאי")
+
+The app can sit on the phone's home screen like any other app: one tap opens the Scanner full screen, without the browser's
+address bar. Do it once per phone, after the address works. (The same steps are in the app: **Help → home-screen card**.)
+
+**iPhone (Safari)**
+
+1. Open the app's address in **Safari** (other iPhone browsers cannot add it properly) and sign in.
+2. Tap the **Share** button (the square with the arrow, at the bottom).
+3. Scroll down and tap **Add to Home Screen**, then **Add**. The name is "ספירה".
+
+**Android (Chrome)**
+
+1. Open the app's address in **Chrome** and sign in.
+2. Tap the **⋮** menu (top corner) and choose **Add to Home screen** (on some phones: **Install app**), then **Add**.
+
+Notes:
+
+- Chrome may **not** offer its own "Install" banner. The page is served over plain `http://` or with our own certificate that the
+  browser does not trust, and browsers only show the install prompt for trusted secure pages. That is expected: use the menu
+  item above, which always works.
+- There is **no service worker**: the home-screen icon is only a shortcut that opens the Scanner. Offline counting works exactly
+  as before (the page must already be open; see `docs/OFFLINE.md`).
+- If the PC's address changes (no fixed name), the shortcut still points to the old address: delete it and add it again.
+- The icons are drawn in `apps/web/public/icons/*.svg` and rendered to PNG by `node scripts/make-icons.mjs` (needs Playwright's
+  Chromium; set `CHROME_PATH` to a chrome / chrome-headless-shell executable if Playwright's own is not installed). The PNGs are
+  committed, so this is only needed to change the design.
+
 ## Security note (plain HTTP)
 
 On `http://` the login cookie and the data travel unencrypted. On a private home or shop network protected with WPA2/WPA3

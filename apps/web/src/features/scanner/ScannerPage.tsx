@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isPlausibleScan, isValidGtin, splitWorkerCounts } from '@stockcounter/shared';
-import type { ProductDto, ScanFormat, ScanMethod, ScanUnknownResponse, WorkerCountDto } from '@stockcounter/shared';
+import type { NameSuggestion, NegativeQuantityDetails, ProductDto, ScanFormat, ScanMethod, ScanUnknownResponse, WorkerCountDto } from '@stockcounter/shared';
 import { isApiError } from '../../api/client';
 import { newClientOpId } from '../../api/deviceId';
 import { qk } from '../../api/queryKeys';
@@ -11,11 +12,13 @@ import { useActiveSession } from '../../api/sessions';
 import { useErrorMessage } from '../../api/useErrorMessage';
 import { QuantityActionSheet } from '../../components/QuantityActionSheet';
 import type { QueuedQuantityResult } from '../../components/QuantityActionSheet';
+import { productsApi } from '../../api/products';
 import type { QuantityRequest } from '../../api/products';
 import { Spinner } from '../../components/Spinner';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { cn } from '../../components/ui/cn';
+import { oppositeBody } from '../../offline/engine';
 import { useOfflineEngine, useOfflineState } from '../../offline/OfflineProvider';
 import { ManualAddSheet } from '../catalog/ManualAddSheet';
 import { scanApi } from './api';
@@ -23,6 +26,7 @@ import { AndroidFlagCard } from './AndroidFlagCard';
 import { CameraErrorPanel } from './CameraErrorPanel';
 import type { DetectedCode } from './detector';
 import { beep, unlockAudio, vibrate } from './feedback';
+import { NameSearchSheet } from './NameSearchSheet';
 import { OfflineUnknownSheet } from './OfflineUnknownSheet';
 import { ScanField } from './ScanField';
 import type { ScanSource } from './ScanField';
@@ -41,6 +45,35 @@ interface FoundState {
   workerCounts?: readonly WorkerCountDto[];
   /** The scan was made offline (resolved from the phone's copy): it is logged on the server together with its count. */
   offlineScan?: { clientOpId: string; barcode: string; method: ScanMethod; format?: ScanFormat; countedAt: string };
+}
+
+/** How long the "Undo" button stays on the success banner (it also goes at the next scan or action). */
+export const UNDO_WINDOW_MS = 10_000;
+/** The success banner without an Undo button clears itself after this long. */
+const BANNER_MS = 3500;
+
+/** What the banner needs to take the worker's last count back (an ADD / REMOVE from the quantity panel; never SET / CORRECT). */
+interface UndoInfo {
+  /** The body that was sent: its `clientOpId` is what the undo points at, its units are what the opposite count repeats. */
+  body: QuantityRequest;
+  /** The product after the count (its barcodes give the units of a pack). */
+  product: ProductDto;
+  /** The barcode that was scanned or typed. */
+  barcode: string;
+  /** Signed units of the count: the undo takes them back. */
+  qtyDelta: number;
+}
+
+interface Banner {
+  tone: 'ok' | 'error';
+  text: string;
+  undo?: UndoInfo;
+}
+
+/** A catalog item or an earlier product picked in the search: the shared new-product form opens with these values. */
+interface Prefill {
+  initial: { barcode?: string; name: string; unitLabel: string | null; priceAgorot: number | null };
+  notice: ReactNode;
 }
 
 /**
@@ -79,15 +112,22 @@ export default function ScannerPage() {
   const [offlineUnknown, setOfflineUnknown] = useState<{ barcode: string; method: ScanMethod; format?: ScanFormat } | null>(null);
   // The "+" button: add a product by hand (no barcode needed); it goes into this count AND the shop's catalog.
   const [manualOpen, setManualOpen] = useState(false);
+  // The 🔍 button: find a product by name; picking one that is not in the count opens the shared form (manualOpen) prefilled.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [prefill, setPrefill] = useState<Prefill | null>(null);
   const [flash, setFlash] = useState(false);
-  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<Banner | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
+  /** The ADD/REMOVE body the quantity panel sent last (null after a SET / CORRECT): what "Undo" points at. */
+  const lastCountBody = useRef<QuantityRequest | null>(null);
 
-  const sheetOpen = found !== null || unknown !== null || offlineUnknown !== null || manualOpen;
+  const sheetOpen = found !== null || unknown !== null || offlineUnknown !== null || manualOpen || searchOpen;
 
   // The success flash ("+1 · Beer · total 13") is short: it clears itself, and the scanner is simply ready for the next label.
+  // With an Undo button it stays longer (10 s). The next scan or action clears it at once (`resolveScan`, the search and "+" buttons).
   useEffect(() => {
     if (message?.tone !== 'ok') return undefined;
-    const timer = window.setTimeout(() => setMessage(null), 3500);
+    const timer = window.setTimeout(() => setMessage(null), message.undo ? UNDO_WINDOW_MS : BANNER_MS);
     return () => window.clearTimeout(timer);
   }, [message]);
 
@@ -183,6 +223,77 @@ export default function ScannerPage() {
   useScanLoop(videoRef, live && camera.status === 'ready' && !working && !sheetOpen, onCodes);
 
 
+  /**
+   * UNDO: take the worker's last ADD / REMOVE back. Still waiting on the phone (never sent): it is removed from the queue. Sent:
+   * the exact opposite count (new `clientOpId`, `undoOf` = the first one) goes through the same path as any count. If somebody
+   * else changed the quantity so that the reversal would go below zero, the server refuses and nothing changes.
+   */
+  const undoLast = async (info: UndoInfo): Promise<void> => {
+    setUndoBusy(true);
+    const name = info.product.name;
+    const restored = info.product.quantity - info.qtyDelta; // the total again, if nobody else changed it meanwhile
+    try {
+      let text: string;
+      if (engine) {
+        const outcome = await engine.undoQuantity(info.product, info.body, { barcode: info.barcode });
+        if (outcome.kind === 'reversed' && !outcome.result.queued) text = t('scan.undone', { name, count: outcome.result.response.product.quantity });
+        else if (outcome.kind === 'reversed') text = t('scan.undonePending', { name, count: restored });
+        else text = t('scan.undone', { name, count: restored });
+      } else {
+        const response = await productsApi.applyQuantity(info.product.id, oppositeBody(info.body, new Date()));
+        text = t('scan.undone', { name, count: response.product.quantity });
+      }
+      setMessage({ tone: 'ok', text });
+    } catch (err) {
+      if (isApiError(err, 'NEGATIVE_QUANTITY')) {
+        const current = (err.details as NegativeQuantityDetails | undefined)?.current;
+        setMessage({ tone: 'error', text: t('scan.undoNegative', { name, count: current?.quantity ?? info.product.quantity }) });
+      } else {
+        setMessage({ tone: 'error', text: t('scan.undoFailed') });
+      }
+    } finally {
+      setUndoBusy(false);
+    }
+  };
+
+  // --- search by name -------------------------------------------------------------------------------------------------
+  // A new identity whenever the phone's copy or queue changes (`offlineState`), so an open search shows the fresh totals.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `offlineState` is not read inside: it is the change signal
+  const searchActive = useCallback((text: string): ProductDto[] => (engine ? engine.searchActive(text) : []), [engine, offlineState]);
+  const findInCount = useCallback((barcode: string): ProductDto | null => engine?.lookup(barcode)?.product ?? null, [engine]);
+  const pendingOf = (productId: string): number => offlineState?.pendingByProduct[productId] ?? 0;
+
+  const openSearch = (): void => {
+    setMessage(null);
+    setSearchOpen(true);
+  };
+
+  /** A product that is already in the count: the quantity panel opens, as after a scan. */
+  const pickCounted = (product: ProductDto): void => {
+    setSearchOpen(false);
+    lastCode.current = null;
+    setFound({ product, barcode: product.primaryBarcode, method: 'MANUAL', ...(engine ? { workerCounts: engine.workerCountsOf(product.id) } : {}) });
+  };
+
+  /** A product that is only in the catalog or an earlier count: the shared new-product form opens with its values, to be confirmed. */
+  const pickOther = (suggestion: NameSuggestion, group: 'catalog' | 'past'): void => {
+    setSearchOpen(false);
+    setPrefill({
+      initial: {
+        ...(suggestion.barcode ? { barcode: suggestion.barcode } : {}),
+        name: suggestion.name,
+        unitLabel: suggestion.unitLabel,
+        priceAgorot: suggestion.priceAgorot,
+      },
+      notice: (
+        <p data-testid="search-prefill-note" className="rounded-2xl bg-indigo-50 p-3 text-sm font-medium text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-100">
+          {t(group === 'catalog' ? 'search.prefillCatalog' : 'search.prefillPast')}
+        </p>
+      ),
+    });
+    setManualOpen(true);
+  };
+
   const closeSheets = (): void => {
     // The camera usually still looks at the same label: give it a fresh cooldown so it is not re-read at once.
     if (lastCode.current) gate.touch(lastCode.current);
@@ -265,19 +376,34 @@ export default function ScannerPage() {
       ) : null}
 
       {message ? (
-        <p
+        <div
           role={message.tone === 'error' ? 'alert' : 'status'}
           data-testid={message.tone === 'ok' ? 'add-flash' : undefined}
           className={cn(
             'rounded-2xl p-3 text-sm font-semibold',
             message.tone === 'error'
               ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-              : 'flex items-center justify-center gap-3 bg-emerald-600 py-5 text-center text-xl font-extrabold text-white shadow-lg',
+              : 'space-y-3 bg-emerald-600 py-5 text-center text-xl font-extrabold text-white shadow-lg',
           )}
         >
-          {message.tone === 'ok' ? <Icon name="check" className="size-8 shrink-0" /> : null}
-          <span>{message.text}</span>
-        </p>
+          <p className={cn(message.tone === 'ok' && 'flex items-center justify-center gap-3')}>
+            {message.tone === 'ok' ? <Icon name="check" className="size-8 shrink-0" /> : null}
+            <span>{message.text}</span>
+          </p>
+          {/* The last count can be taken back for 10 seconds, or until the next scan or action. */}
+          {message.undo ? (
+            <button
+              type="button"
+              onClick={() => message.undo && void undoLast(message.undo)}
+              disabled={undoBusy}
+              data-testid="undo-button"
+              className="flex min-h-16 w-full select-none items-center justify-center gap-2 rounded-2xl bg-white px-4 text-2xl font-extrabold text-emerald-800 shadow-md transition-colors hover:bg-emerald-50 active:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              <span aria-hidden="true">↩</span>
+              <span>{undoBusy ? t('scan.undoing') : t('scan.undo')}</span>
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       {offline ? (
@@ -322,10 +448,26 @@ export default function ScannerPage() {
         </div>
       ) : null}
 
-      <Button size="lg" variant="secondary" onClick={() => setManualOpen(true)} disabled={offline} data-testid="scanner-add-button">
-        <Icon name="plus" />
-        {tCatalog('add')}
-      </Button>
+      <div className="grid grid-cols-2 gap-3">
+        <Button size="lg" variant="secondary" onClick={openSearch} data-testid="scanner-search-button">
+          <Icon name="search" />
+          {t('search.open')}
+        </Button>
+        <Button
+          size="lg"
+          variant="secondary"
+          onClick={() => {
+            setMessage(null);
+            setPrefill(null);
+            setManualOpen(true);
+          }}
+          disabled={offline}
+          data-testid="scanner-add-button"
+        >
+          <Icon name="plus" />
+          {tCatalog('add')}
+        </Button>
+      </div>
 
       {/* The scanner-gun field: always focused (also on plain http, where there is no live camera), a Bluetooth/USB scanner types into it. */}
       <ScanField onScan={onFieldScan} holdFocus={sheetOpen} focusSignal={message} />
@@ -349,17 +491,32 @@ export default function ScannerPage() {
         workerNote={found?.workerCounts ? splitWorkerCounts(found.workerCounts, engine?.userId) : undefined}
         method={found?.method ?? 'CAMERA'}
         onClose={closeSheets}
-        onApplied={(result) =>
-          setMessage({ tone: 'ok', text: t('scan.addedFlash', { delta: result.qtyDelta, name: result.product.name, count: result.product.quantity }) })
-        }
+        onApplied={(result) => {
+          // Only an ADD / REMOVE can be taken back: `lastCountBody` is null after a SET or CORRECT (they have their own flow).
+          const body = lastCountBody.current;
+          setMessage({
+            tone: 'ok',
+            text: t('scan.addedFlash', { delta: result.qtyDelta, name: result.product.name, count: result.product.quantity }),
+            ...(body ? { undo: { body, product: result.product, barcode: found?.barcode ?? result.product.primaryBarcode, qtyDelta: result.qtyDelta } } : {}),
+          });
+        }}
+        submit={(productId: string, body: QuantityRequest) => {
+          lastCountBody.current = body.op === 'ADD' || body.op === 'REMOVE' ? body : null;
+          if (!engine || !found) return productsApi.applyQuantity(productId, body);
+          // Counts go through the offline engine: straight to the server when online (as before), kept on the phone otherwise.
+          return engine.submitQuantity(found.product, body, { barcode: found.barcode, ...(found.offlineScan ? { scan: found.offlineScan } : {}) }).then((r) => (r.queued ? r : r.response));
+        }}
         {...(engine && found
           ? {
-              // Counts go through the offline engine: straight to the server when online (as before), kept on the phone otherwise.
               queue: { offline, pendingDelta: offlineState?.pendingByProduct[found.product.id] ?? 0 },
-              submit: (_productId: string, body: QuantityRequest) =>
-                engine.submitQuantity(found.product, body, { barcode: found.barcode, ...(found.offlineScan ? { scan: found.offlineScan } : {}) }).then((r) => (r.queued ? r : r.response)),
-              onQueued: (result: QueuedQuantityResult) =>
-                setMessage({ tone: 'ok', text: t('offline.addedFlash', { delta: result.qtyDelta, name: result.product.name, count: result.product.quantity }) }),
+              onQueued: (result: QueuedQuantityResult) => {
+                const body = lastCountBody.current;
+                setMessage({
+                  tone: 'ok',
+                  text: t('offline.addedFlash', { delta: result.qtyDelta, name: result.product.name, count: result.product.quantity }),
+                  ...(body ? { undo: { body, product: result.product, barcode: found.barcode, qtyDelta: result.qtyDelta } } : {}),
+                });
+              },
             }
           : {})}
       />
@@ -377,12 +534,31 @@ export default function ScannerPage() {
         />
       ) : null}
 
+      <NameSearchSheet
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        searchActive={searchActive}
+        findInCount={findInCount}
+        pendingOf={pendingOf}
+        offline={offline}
+        onPickProduct={pickCounted}
+        onPickOther={pickOther}
+        onBarcode={(barcode) => {
+          if (!busy.current) void resolveScan(barcode, 'MANUAL');
+        }}
+      />
+
       <ManualAddSheet
         open={manualOpen}
-        onClose={() => setManualOpen(false)}
+        onClose={() => {
+          setManualOpen(false);
+          setPrefill(null);
+        }}
         context="count"
+        {...(prefill ? { initial: prefill.initial, notice: prefill.notice } : {})}
         onSaved={({ item, product }) => {
           setManualOpen(false);
+          setPrefill(null);
           // Straight to the quantity panel of the product that was just created in the count.
           if (product) setFound({ product, barcode: item.barcode, method: 'MANUAL' });
         }}

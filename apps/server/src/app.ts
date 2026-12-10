@@ -85,7 +85,10 @@ export function createApp(ctx: AppContext): Express {
           // 'wasm-unsafe-eval': the barcode-detector ponyfill runs ZXing as WASM.
           scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
+          // icons (the home-screen icon, the favicon) are same-origin files or data: URIs
           imgSrc: ["'self'", 'data:', 'blob:'],
+          // the web app manifest ("Add to Home Screen")
+          manifestSrc: ["'self'"],
           // camera preview / captured frames
           mediaSrc: ["'self'", 'blob:'],
           // 'self' covers same-origin fetch and the same-origin WebSocket (wss:// when served over HTTPS).

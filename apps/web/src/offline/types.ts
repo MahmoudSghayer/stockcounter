@@ -49,6 +49,11 @@ export interface QuantityOp extends OpBase {
   /** Exactly what is sent to `POST /api/products/:id/quantity` (built once, at tap time). */
   body: QuantityRequest;
   /**
+   * Queued because a request failed on the network: that request may still have reached the server. Undo therefore never just
+   * drops such an op from the queue; it queues the opposite op behind it instead.
+   */
+  maybeSent?: boolean;
+  /**
    * The scan itself was made offline, so it has not been logged yet: it is sent first, best effort (a failure here never
    * blocks the count), so the "scans" numbers stay comparable.
    */

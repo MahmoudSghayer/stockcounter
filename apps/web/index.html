@@ -6,6 +6,14 @@
     <meta name="theme-color" content="#4f46e5" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234f46e5' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M4 5v14M8 5v14M12 5v14M17 5v14M20 5v14'/%3E%3C/svg%3E" />
+    <!-- "Add to Home Screen": the manifest (name, colours, start on /scanner, standalone) and the icons. No service worker. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ספירה" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>ספירת מלאי · Stock Counter</title>
     <!-- Pre-paint theme/direction. External on purpose: the production CSP (script-src 'self') blocks inline scripts. -->
     <script src="/theme-boot.js"></script>

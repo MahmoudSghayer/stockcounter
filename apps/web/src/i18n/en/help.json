@@ -38,5 +38,22 @@
     "fallback": "If the name does not open on this phone, use the numeric address:",
     "android": "On an iPhone the name works straight away. Some Android phones cannot open names that end in .local: use the numeric address there.",
     "warningAgain": "The first time on this name the phone shows the security warning once more (just once): tap through it as explained below."
+  },
+  "homeScreen": {
+    "heading": "An icon on the home screen",
+    "intro": "To open the scanner with one tap, without typing an address, add the app to the phone's home screen. It opens full screen, straight on the scanner. Do it once per phone, after passing the security warning.",
+    "iphone": {
+      "heading": "iPhone (Safari)",
+      "s1": "Open the app in Safari and tap the Share button (a square with an arrow pointing up, at the bottom of the screen).",
+      "s2": "Scroll down and tap \"Add to Home Screen\".",
+      "s3": "Tap \"Add\". The \"ספירה\" icon appears on the home screen."
+    },
+    "android": {
+      "heading": "Android (Chrome)",
+      "s1": "Open the app in Chrome and tap the three dots (⋮) in the corner.",
+      "s2": "Tap \"Add to Home screen\". If \"Install app\" is offered too, you can choose that.",
+      "s3": "Confirm with \"Add\". The \"ספירה\" icon appears on the home screen."
+    },
+    "note": "The browser may not offer to install the app by itself, because the secure address uses its own certificate, not one from a public authority. So use the menu as above: it works without any offer."
   }
 }

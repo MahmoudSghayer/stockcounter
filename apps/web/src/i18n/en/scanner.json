@@ -32,7 +32,37 @@
     "failed": "The scan did not work. Try again.",
     "applied": "{{name}}: now {{count}} units",
     "addedFlash": "+{{delta}} · {{name}} · total {{count}}",
-    "noSession": "There is no active count, so the scan was not saved."
+    "noSession": "There is no active count, so the scan was not saved.",
+    "undo": "Undo",
+    "undoing": "Undoing…",
+    "undone": "Undone · {{name}} · total {{count}}",
+    "undonePending": "Undone · {{name}} · total {{count}} (waiting to be sent)",
+    "undoNegative": "Cannot undo: the quantity of {{name}} changed (now {{count}}), so there is nothing left to take back. Nothing was changed.",
+    "undoFailed": "The undo did not work and nothing was changed. You can correct the quantity by hand."
+  },
+  "search": {
+    "open": "Search by name",
+    "title": "Find a product by name",
+    "label": "Product name",
+    "placeholder": "Part of the name: Hebrew, Arabic or English",
+    "hint": "Rambo, ראמבו and رامبو find the same product.",
+    "tooShort": "Type at least two letters.",
+    "none": "No product with that name.",
+    "searching": "Searching…",
+    "offlineNote": "No connection: searching only the products of the active count.",
+    "prefillCatalog": "The details come from the shop's catalog. Check and confirm to add the product to the count.",
+    "prefillPast": "The details come from an earlier count. Check and confirm to add the product to the count.",
+    "groups": {
+      "count": "In this count",
+      "catalog": "In the catalog",
+      "past": "From earlier counts"
+    },
+    "counted": "Counted: {{count}}",
+    "notInCount": "Not in the count yet",
+    "noBarcode": "No barcode",
+    "unit": "Unit {{unit}}",
+    "noUnit": "No unit",
+    "close": "Close"
   },
   "errors": {
     "manualInstead": "Meanwhile you can keep going by typing the barcode.",

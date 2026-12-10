@@ -146,6 +146,34 @@ function AddressCard() {
   );
 }
 
+/** "Add to Home Screen": the app has a manifest and icons, so the phone's own menu makes a one-tap icon that opens full screen. */
+function HomeScreenCard() {
+  const { t } = useTranslation('help');
+  const groups = [
+    { key: 'iphone', heading: t('homeScreen.iphone.heading'), steps: [t('homeScreen.iphone.s1'), t('homeScreen.iphone.s2'), t('homeScreen.iphone.s3')] },
+    { key: 'android', heading: t('homeScreen.android.heading'), steps: [t('homeScreen.android.s1'), t('homeScreen.android.s2'), t('homeScreen.android.s3')] },
+  ];
+  return (
+    <section aria-labelledby="help-home-screen" className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700" data-testid="help-home-screen">
+      <h2 id="help-home-screen" className="text-xl font-bold text-slate-900 dark:text-slate-50">
+        {t('homeScreen.heading')}
+      </h2>
+      <p className="text-base text-slate-700 dark:text-slate-200">{t('homeScreen.intro')}</p>
+      {groups.map((group) => (
+        <div key={group.key} className="space-y-1.5" data-testid={`help-home-${group.key}`}>
+          <h3 className="text-lg font-bold text-slate-900 dark:text-slate-50">{group.heading}</h3>
+          <ol className="list-decimal space-y-1 ps-6 text-base text-slate-800 dark:text-slate-100">
+            {group.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </div>
+      ))}
+      <p className="text-sm text-slate-600 dark:text-slate-300">{t('homeScreen.note')}</p>
+    </section>
+  );
+}
+
 export default function HttpsHelpPage() {
   const { t } = useTranslation('help');
   const secure = isSecurePage();
@@ -196,6 +224,8 @@ export default function HttpsHelpPage() {
           <p className="text-base text-emerald-950 dark:text-emerald-50">{t('then.camera')}</p>
           <p className="text-sm text-emerald-900 dark:text-emerald-200">{t('then.once')}</p>
         </section>
+
+        <HomeScreenCard />
 
         <div className="space-y-3">
           {secure ? (

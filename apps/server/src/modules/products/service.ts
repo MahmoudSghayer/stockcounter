@@ -519,6 +519,37 @@ function resolveUnits(product: ProductWithBarcodes, expr: UnitsExpression): Reso
 }
 
 /**
+ * UNDO check: `undoOf` is the `clientOpId` of an earlier ADD/REMOVE. It must be THIS worker's, on THIS product, the exact opposite
+ * amount (`qtyDelta` is the new operation's signed change) and not undone before. Returns the original audit event id, which the
+ * new event stores as `meta.undoOf`. The negative-quantity guard of the normal ADD/REMOVE statement still applies: if somebody
+ * else changed the quantity meanwhile so that the reversal would go below zero, it is refused (422 NEGATIVE_QUANTITY).
+ */
+async function verifyUndo(tx: Tx, actor: Actor, productId: string, undoOf: string, qtyDelta: number): Promise<string> {
+  const row = await tx.processedOperation.findUnique({ where: { clientOpId: undoOf } });
+  let event: { id?: string; productId?: string | null; action?: string; qtyDelta?: number | null } | undefined;
+  if (row && row.responseJson !== '') {
+    try {
+      const stored = JSON.parse(row.responseJson) as { scope?: string; body?: { event?: typeof event } };
+      if (stored.scope === 'product.quantity') event = stored.body?.event;
+    } catch {
+      event = undefined;
+    }
+  }
+  if (!row || !event?.id) throw Errors.unprocessable('There is no earlier count to undo', { reason: 'UNDO_NOT_FOUND' });
+  if (row.userId !== actor.userId) throw Errors.forbidden('Only your own count can be undone');
+  const reversible = event.action === 'QTY_ADD' || event.action === 'QTY_REMOVE';
+  if (event.productId !== productId || !reversible || event.qtyDelta !== -qtyDelta) {
+    throw Errors.unprocessable('An undo must be the exact opposite of the count it reverses', { reason: 'UNDO_MISMATCH' });
+  }
+  const again = await tx.auditEvent.findFirst({
+    where: { action: { in: ['QTY_ADD', 'QTY_REMOVE'] }, meta: { contains: `"undoOf":"${event.id}"` } },
+    select: { id: true },
+  });
+  if (again) throw Errors.conflict('This count was already undone', { reason: 'UNDO_ALREADY' });
+  return event.id;
+}
+
+/**
  * ADD / REMOVE / SET / CORRECT on a product's quantity.
  *
  * - ADD/REMOVE: ONE atomic statement `UPDATE ... SET quantity = quantity + ?, version = version + 1
@@ -548,6 +579,7 @@ export async function applyQuantityOperation(
 
       let qtyDelta: number;
       let action: AuditAction;
+      let undoEventId: string | null = null;
 
       if (input.op === 'SET' || input.op === 'CORRECT') {
         if (input.expectedVersion !== product.version) {
@@ -573,6 +605,7 @@ export async function applyQuantityOperation(
         if (resolved.units < 1) throw Errors.unprocessable('The amount must be at least 1');
         qtyDelta = input.op === 'ADD' ? resolved.units : -resolved.units;
         action = input.op === 'ADD' ? 'QTY_ADD' : 'QTY_REMOVE';
+        if (input.undoOf !== undefined) undoEventId = await verifyUndo(tx, actor, productId, input.undoOf, qtyDelta);
         // One atomic statement; the WHERE clause is the guard: the result must stay inside [lower, MAX_QUANTITY].
         const lower = allowNegative ? -MAX_QUANTITY : 0;
         const affected = await tx.$executeRaw`
@@ -620,6 +653,8 @@ export async function applyQuantityOperation(
             ...('packs' in input && input.packs !== undefined ? { packs: input.packs } : {}),
             ...('singles' in input && input.singles !== undefined ? { singles: input.singles } : {}),
             ...countedAtMeta(ctx.now(), 'countedAt' in input ? input.countedAt : undefined),
+            // An undo is an ordinary opposite event that points at the one it reverses (analytics net out by themselves).
+            ...(undoEventId !== null ? { undoOf: undoEventId } : {}),
           },
         },
         { after, realtime: ctx.realtime },
